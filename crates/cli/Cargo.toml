@@ -1,0 +1,17 @@
+[package]
+name = "buildr-clean-cli"
+description = "buildr-clean on the command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "buildr-clean"
+path = "src/main.rs"
+
+[dependencies]
+buildr-clean-core.workspace = true
+clap = { version = "4", features = ["derive"] }
+serde_json.workspace = true

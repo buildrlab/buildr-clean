@@ -1,0 +1,579 @@
+//! End-to-end tests of the engine against a throwaway home folder.
+
+use buildr_clean_core::measure::Progress;
+use buildr_clean_core::remove::{self, How, Target};
+use buildr_clean_core::rules::{self, Pick, Safety};
+use buildr_clean_core::settings::Settings;
+use buildr_clean_core::{advice, ai, api, apps, finder, guard, Env, Os};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+struct Home {
+    _dir: tempfile::TempDir,
+    env: Env,
+}
+
+fn native() -> Os {
+    if cfg!(windows) {
+        Os::Windows
+    } else if cfg!(target_os = "macos") {
+        Os::Mac
+    } else {
+        Os::Linux
+    }
+}
+
+fn home_for(os: Os) -> Home {
+    let dir = tempfile::tempdir().unwrap();
+    // The real path, because /var is a link on macOS and Windows may hand out short names.
+    let home = guard::tidy(dir.path().canonicalize().unwrap()).join("sam");
+    fs::create_dir_all(&home).unwrap();
+    Home { env: Env::new(os, home, HashMap::new()), _dir: dir }
+}
+
+fn home() -> Home {
+    home_for(native())
+}
+
+impl Home {
+    fn path(&self, p: &str) -> PathBuf {
+        self.env.home.join(p)
+    }
+    fn file(&self, p: &str, bytes: usize) -> PathBuf {
+        self.write(p, &vec![7u8; bytes])
+    }
+    fn write(&self, p: &str, content: &[u8]) -> PathBuf {
+        let path = self.path(p);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+        path
+    }
+    fn age(&self, p: &Path, days: u64) {
+        let f = fs::OpenOptions::new().write(true).open(p).unwrap();
+        f.set_modified(SystemTime::now() - Duration::from_secs(days * 86400)).unwrap();
+    }
+    fn scan(&self, id: &str) -> Option<rules::Found> {
+        rules::scan(&self.env, &Progress::default(), Some(&HashSet::from([id.to_string()]))).pop()
+    }
+    fn clean(&self, id: &str, how: Option<How>) -> remove::Report {
+        rules::clean(&self.env, &[Pick { id: id.into(), paths: None }], how, false, "Test")
+    }
+    fn npm(&self) -> &'static str {
+        if self.env.os == Os::Windows { "AppData/Local/npm-cache/_cacache" } else { ".npm/_cacache" }
+    }
+}
+
+fn target(path: PathBuf, how: How) -> Target {
+    Target { path, label: "Test".into(), how, keep_dir: false }
+}
+
+// ---- Rules --------------------------------------------------------------------------------
+
+#[test]
+fn built_in_rules_are_sound() {
+    let h = home();
+    let (all, problems) = rules::load(&h.env);
+    assert!(problems.is_empty());
+    let ids: HashSet<_> = all.iter().map(|r| &r.id).collect();
+    assert_eq!(ids.len(), all.len(), "ids must be unique");
+    for r in &all {
+        assert!(!r.what.is_empty() && !r.after.is_empty(), "{} must explain itself", r.id);
+        assert!(["system", "browsers", "apps", "privacy", "personal", "ai", "developer"].contains(&r.group.as_str()), "{}: {}", r.id, r.group);
+        assert!(r.is_trash() || !(r.mac.is_empty() && r.windows.is_empty() && r.linux.is_empty()), "{} looks nowhere", r.id);
+        if ["privacy", "personal"].contains(&r.group.as_str()) {
+            assert!(r.safety != Safety::Safe, "{} is about someone's own things", r.id);
+        }
+    }
+}
+
+/// Makes a file for every pattern of every rule, on a fake Mac, PC and Linux home, and checks
+/// that the scanner may offer it. This catches a rule that the guard would refuse, and typos.
+#[test]
+fn every_rule_finds_what_it_describes() {
+    for os in [Os::Mac, Os::Windows, Os::Linux] {
+        let h = home_for(os);
+        for rule in rules::load(&h.env).0 {
+            for pattern in rule.patterns(os) {
+                if pattern.starts_with("{temp}") || pattern.starts_with("{windir}") {
+                    continue; // outside the home folder
+                }
+                let (base, rest) = h.env.split(pattern).unwrap_or_else(|| panic!("{}: {pattern}", rule.id));
+                let sample = base.join(rest.replace('*', "sample").replace('?', "a"));
+                fs::create_dir_all(sample.parent().unwrap()).unwrap();
+                if !sample.exists() {
+                    fs::write(&sample, "x").unwrap();
+                }
+                assert!(h.env.expand(pattern).contains(&sample), "{}: {pattern} does not match {}", rule.id, sample.display());
+                guard::check(&h.env, &sample).unwrap_or_else(|e| panic!("{} can never clean: {e}", rule.id));
+            }
+        }
+    }
+}
+
+#[test]
+fn broad_or_escaping_rules_are_refused() {
+    let rule = |path: &str, extra: &str| format!("[[rule]]\nid='x'\nname='x'\ngroup='apps'\nsafety='check'\nwhat='x'\nafter='x'\nmac=['{path}']\n{extra}");
+    assert!(rules::parse(&rule("~/Foo/*", "")).is_ok());
+    for bad in ["~/*", "/etc/*", "~/Foo/../../x", "~/**/x", "Foo", "~//x"] {
+        assert!(rules::parse(&rule(bad, "")).is_err(), "{bad} should be refused");
+    }
+    assert!(rules::parse(&rule("~/Foo/*", "easy=true")).is_err(), "easy needs safe");
+    assert!(rules::parse(&rule("~/Foo/*", "typo=1")).is_err(), "unknown fields are typos");
+}
+
+#[test]
+fn own_rules_load_and_never_join_easy_mode() {
+    let h = home();
+    let text = "[[rule]]\nid='mine'\nname='Mine'\ngroup='apps'\nsafety='safe'\neasy=true\nwhat='x'\nafter='x'\nmac=['~/Mine/*']\nwindows=['~/Mine/*']\nlinux=['~/Mine/*']\n";
+    fs::create_dir_all(h.env.data.join("rules")).unwrap();
+    fs::write(h.env.data.join("rules/mine.toml"), text).unwrap();
+    fs::write(h.env.data.join("rules/broken.toml"), "nonsense").unwrap();
+    h.file("Mine/a", 9000);
+    let (all, problems) = rules::load(&h.env);
+    assert!(!all.iter().find(|r| r.id == "custom/mine").unwrap().easy);
+    assert_eq!(problems.len(), 1);
+    assert!(h.scan("custom/mine").is_some());
+}
+
+#[test]
+fn cleaning_a_cache_empties_it_and_keeps_the_folder() {
+    let h = home();
+    let dir = h.npm();
+    h.file(&format!("{dir}/a/b"), 100_000);
+    let keep = h.file("Documents/letter.txt", 10);
+    let found = h.scan("npm-cache").unwrap();
+    assert!(found.bytes >= 100_000);
+    let r = h.clean("npm-cache", None);
+    assert_eq!((r.freed >= 100_000, r.held, r.problem_count), (true, 0, 0), "{:?}", r.problems);
+    assert!(h.path(dir).is_dir() && !h.path(dir).join("a").exists() && keep.exists());
+    assert_eq!(remove::history(&h.env).len(), 1);
+}
+
+#[test]
+fn a_preview_changes_nothing() {
+    let h = home();
+    let f = h.file(&format!("{}/a", h.npm()), 5000);
+    let r = rules::clean(&h.env, &[Pick { id: "npm-cache".into(), paths: None }], None, true, "Preview");
+    assert!(r.freed > 0 && f.exists() && remove::history(&h.env).is_empty());
+}
+
+#[test]
+fn only_ticked_paths_that_the_rule_finds_are_cleaned() {
+    let h = home();
+    let (a, b) = (h.file("Downloads/a.crdownload", 9000), h.file("Downloads/b.crdownload", 9000));
+    let other = h.file("Documents/thesis.txt", 9000);
+    [&a, &b].iter().for_each(|p| h.age(p, 30));
+    let pick = Pick { id: "unfinished-downloads".into(), paths: Some(vec![a.clone(), other.clone()]) };
+    rules::clean(&h.env, &[pick], Some(How::Delete), false, "Test");
+    assert!(!a.exists() && b.exists() && other.exists());
+}
+
+#[test]
+fn recent_files_are_left_alone() {
+    let h = home();
+    let old = h.file("Downloads/old.part", 9000);
+    let new = h.file("Downloads/new.part", 9000);
+    h.age(&old, 30);
+    let found = h.scan("unfinished-downloads").unwrap();
+    assert_eq!(found.items.iter().map(|i| &i.path).collect::<Vec<_>>(), [&old]);
+    assert!(new.exists());
+}
+
+#[test]
+fn exclusions_win_over_everything() {
+    let h = home();
+    let f = h.file(&format!("{}/deep/a", h.npm()), 5000);
+    Settings { exclusions: vec![h.path(h.npm()).join("deep")], ..Default::default() }.save(&h.env).unwrap();
+    assert!(h.scan("npm-cache").is_none());
+    let r = remove::run(&h.env, "Test", vec![target(f.clone(), How::Delete)], false);
+    assert!(f.exists() && r.problem_count == 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_never_followed() {
+    use std::os::unix::fs::symlink;
+    let h = home();
+    let mine = h.file("Documents/photos/one.jpg", 9000);
+    // The cache folder itself is a link.
+    fs::create_dir_all(h.path(".npm")).unwrap();
+    symlink(h.path("Documents/photos"), h.path(".npm/_cacache")).unwrap();
+    assert!(h.scan("npm-cache").is_none());
+    // A link inside a cache folder.
+    fs::remove_file(h.path(".npm/_cacache")).unwrap();
+    h.file(".npm/_cacache/real", 9000);
+    symlink(h.path("Documents/photos"), h.path(".npm/_cacache/link")).unwrap();
+    h.clean("npm-cache", None);
+    assert!(mine.exists() && !h.path(".npm/_cacache/link").is_symlink());
+    // A picked file reached through a link that leads somewhere protected.
+    let key = h.file(".ssh/id_rsa", 10);
+    symlink(h.path(".ssh"), h.path("innocent")).unwrap();
+    assert!(guard::check(&h.env, &h.path("innocent/id_rsa")).is_err() && key.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn shared_files_are_not_counted_as_space() {
+    let h = home();
+    let store = h.file("store/pkg", 1_000_000);
+    fs::create_dir_all(h.path("app/node_modules")).unwrap();
+    fs::hard_link(&store, h.path("app/node_modules/pkg")).unwrap();
+    let p = Progress::default();
+    assert_eq!(buildr_clean_core::measure::size(&h.path("app/node_modules"), &p).bytes, 0);
+    assert!(buildr_clean_core::measure::size(&h.env.home, &p).bytes >= 1_000_000);
+}
+
+// ---- Guard --------------------------------------------------------------------------------
+
+#[test]
+fn the_guard_refuses_what_matters() {
+    for os in [Os::Mac, Os::Windows, Os::Linux] {
+        let h = home_for(os);
+        let refused = [
+            ".ssh/id_ed25519", ".aws/credentials", ".claude.json", ".claude/settings.json", ".claude/.credentials.json", ".claude/skills/x/SKILL.md",
+            ".claude/projects/p/memory/MEMORY.md", ".codex/auth.json", ".gitconfig", "code/app/.git/config", "Library/Keychains/login.keychain-db",
+            "Library/Mobile Documents/com~apple~CloudDocs/a", "Pictures/Photos Library.photoslibrary/originals/1.heic", ".cache/huggingface/token",
+            "Documents/x", "Downloads/x", "Desktop/x", ".ollama/x",
+        ];
+        for p in refused {
+            let f = h.file(p, 5);
+            // The last few stand for "the folder itself".
+            let check = if p.ends_with("/x") { f.parent().unwrap().to_path_buf() } else { f };
+            assert!(guard::check(&h.env, &check).is_err(), "{os:?} should refuse {}", check.display());
+        }
+        for folder in [".claude", ".claude/projects", ".claude/projects/p", ".codex", ".ssh", "code/app/.git", "Library"] {
+            assert!(guard::check(&h.env, &h.path(folder)).is_err(), "{os:?} should refuse {folder}");
+        }
+        assert!(guard::check(&h.env, &h.env.home).is_err());
+        assert!(guard::check(&h.env, h.env.home.parent().unwrap()).is_err());
+        assert!(guard::check(&h.env, Path::new("relative")).is_err());
+        assert!(guard::check(&h.env, &h.path("Documents/../.ssh")).is_err());
+        assert!(guard::check(&h.env, &h.file("Documents/big.zip", 5)).is_ok());
+        assert!(guard::check(&h.env, &h.file(".claude/projects/p/abc.jsonl", 5)).is_ok());
+    }
+}
+
+#[test]
+fn the_guard_ignores_letter_case_where_the_system_does() {
+    // On a case-sensitive disk this simulates the check; the names never reach the disk layer.
+    let h = home_for(Os::Mac);
+    assert!(guard::check(&h.env, &h.file(".SSH/id_rsa", 5)).is_err());
+}
+
+#[test]
+fn system_folders_are_refused() {
+    let env = Env::real();
+    let list: &[&str] = if cfg!(windows) { &["C:\\Windows", "C:\\Windows\\System32", "C:\\Program Files", "C:\\Users"] } else { &["/", "/usr", "/usr/bin", "/etc/hosts", "/bin"] };
+    for p in list {
+        assert!(guard::check(&env, Path::new(p)).is_err(), "{p}");
+    }
+}
+
+#[test]
+fn a_strange_temp_folder_is_not_trusted() {
+    let vars = HashMap::from([("TMPDIR".to_string(), "/Users/sam".to_string())]);
+    assert_eq!(Env::new(Os::Mac, "/Users/sam".into(), vars).temp(), None);
+}
+
+// ---- Holding and undo ---------------------------------------------------------------------
+
+#[test]
+fn held_files_can_be_put_back() {
+    let h = home();
+    let f = h.write("Documents/plan.txt", b"plan");
+    let dir = h.file("Documents/old/a/b.txt", 9000);
+    let r = remove::run(&h.env, "Test", vec![target(f.clone(), How::Hold), target(h.path("Documents/old"), How::Hold)], false);
+    assert!(!f.exists() && !dir.exists() && r.freed == 0 && r.held >= 9000, "{:?}", r.problems);
+    assert_eq!(remove::held(&h.env)[0].items.len(), 2);
+    let back = remove::restore(&h.env, &r.id).unwrap();
+    assert_eq!((back.restored, back.problems.len()), (2, 0));
+    assert_eq!(fs::read(&f).unwrap(), b"plan");
+    assert!(dir.exists() && remove::held(&h.env).is_empty());
+}
+
+#[test]
+fn undo_never_overwrites_a_newer_file() {
+    let h = home();
+    let f = h.write("Documents/plan.txt", b"old");
+    let r = remove::run(&h.env, "Test", vec![target(f.clone(), How::Hold)], false);
+    fs::write(&f, b"new").unwrap();
+    let back = remove::restore(&h.env, &r.id).unwrap();
+    assert_eq!((back.restored, back.problems.len()), (0, 1));
+    assert_eq!(fs::read(&f).unwrap(), b"new");
+    assert_eq!(remove::held(&h.env).len(), 1, "the old one is still held");
+}
+
+#[test]
+fn held_files_go_when_their_time_is_up() {
+    let h = home();
+    let f = h.file("Documents/a", 9000);
+    remove::run(&h.env, "Test", vec![target(f, How::Hold)], false);
+    assert_eq!(remove::purge_expired(&h.env), 0);
+    Settings { hold_days: 0, ..Default::default() }.save(&h.env).unwrap();
+    assert!(remove::purge_expired(&h.env) >= 9000 || cfg!(windows));
+    assert!(remove::held(&h.env).is_empty());
+}
+
+#[test]
+fn a_tampered_undo_list_cannot_delete_other_files() {
+    let h = home();
+    let mine = h.file("Documents/mine", 10);
+    fs::create_dir_all(h.env.data.join("held")).unwrap();
+    let line = serde_json::json!({ "from": "/x", "to": mine, "bytes": 1, "label": "x" });
+    fs::write(h.env.data.join("held/1-1-1.jsonl"), line.to_string()).unwrap();
+    let _ = remove::purge(&h.env, "1-1-1");
+    assert!(mine.exists());
+    assert!(remove::purge(&h.env, "../../x").is_err());
+}
+
+// ---- AI -----------------------------------------------------------------------------------
+
+fn ollama(h: &Home, name: &str, layers: &[(&str, usize)]) {
+    let mut list = vec![];
+    for (i, (c, size)) in layers.iter().enumerate() {
+        let digest = c.repeat(64);
+        let blob = format!(".ollama/models/blobs/sha256-{digest}");
+        if !h.path(&blob).exists() {
+            h.file(&blob, *size);
+        }
+        let kind = if i == 0 { "application/vnd.ollama.image.model" } else { "application/vnd.ollama.image.license" };
+        list.push(serde_json::json!({ "mediaType": kind, "digest": format!("sha256:{digest}"), "size": size }));
+    }
+    h.write(&format!(".ollama/models/manifests/registry.ollama.ai/library/{name}"), serde_json::json!({ "layers": list }).to_string().as_bytes());
+}
+
+fn models(h: &Home) -> Vec<ai::Model> {
+    ai::models(&h.env, &Progress::default(), 16 << 30)
+}
+
+#[test]
+fn ollama_models_that_share_files_stay_whole() {
+    let h = home();
+    ollama(&h, "llama/8b", &[("a", 500_000), ("c", 200_000)]);
+    ollama(&h, "llama/tuned", &[("b", 300_000), ("c", 200_000)]);
+    let list = models(&h);
+    let m = list.iter().find(|m| m.name == "llama:8b").unwrap();
+    assert!(m.bytes >= 500_000 && m.bytes < 600_000 && m.total >= 700_000, "{m:?}");
+    let r = ai::remove_models(&h.env, std::slice::from_ref(&m.id), Some(How::Delete), false);
+    assert_eq!(r.problem_count, 0, "{:?}", r.problems);
+    let blob = |c: &str| h.path(&format!(".ollama/models/blobs/sha256-{}", c.repeat(64)));
+    assert!(!blob("a").exists() && blob("b").exists() && blob("c").exists());
+    // The last user goes, and so does the shared file.
+    let id = models(&h)[0].id.clone();
+    ai::remove_models(&h.env, &[id], Some(How::Hold), false);
+    assert!(!blob("b").exists() && !blob("c").exists() && models(&h).is_empty());
+    // And undo brings the whole model back.
+    let run = remove::held(&h.env)[0].id.clone();
+    remove::restore(&h.env, &run).unwrap();
+    assert_eq!(models(&h).len(), 1);
+}
+
+#[test]
+fn an_unreadable_ollama_manifest_protects_every_file() {
+    let h = home();
+    ollama(&h, "a/1", &[("a", 500_000)]);
+    h.write(".ollama/models/manifests/registry.ollama.ai/library/b/1", b"{ broken");
+    let orphan = h.file(&format!(".ollama/models/blobs/sha256-{}", "d".repeat(64)), 9000);
+    h.age(&orphan, 9);
+    let list = models(&h);
+    assert_eq!(list.len(), 1, "no leftovers are offered");
+    ai::remove_models(&h.env, &[list[0].id.clone()], Some(How::Delete), false);
+    assert!(h.path(&format!(".ollama/models/blobs/sha256-{}", "a".repeat(64))).exists());
+}
+
+#[test]
+fn ollama_leftovers_are_found_once_they_are_old() {
+    let h = home();
+    ollama(&h, "a/1", &[("a", 9000)]);
+    let old = h.file(&format!(".ollama/models/blobs/sha256-{}", "d".repeat(64)), 50_000);
+    let part = h.file(&format!(".ollama/models/blobs/sha256-{}-partial-0", "e".repeat(64)), 50_000);
+    h.age(&old, 9);
+    let left = models(&h).into_iter().find(|m| m.kind == "leftover").unwrap();
+    assert!(left.bytes >= 50_000 && left.bytes < 100_000);
+    ai::remove_models(&h.env, &[left.id], None, false);
+    assert!(!old.exists() && part.exists());
+}
+
+#[test]
+fn hugging_face_and_lm_studio_models_are_listed() {
+    let h = home();
+    h.file(&format!(".cache/huggingface/hub/models--org--tiny/blobs/{}", "a".repeat(64)), 200_000);
+    h.file(".lmstudio/models/maker/tiny-GGUF/tiny.gguf", 11 << 20);
+    h.file(".lmstudio/models/maker/notes/readme.md", 100);
+    let list = models(&h);
+    let names: Vec<_> = list.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["maker/tiny-GGUF", "org/tiny"]);
+    ai::remove_models(&h.env, &["hf:models--org--tiny".into()], Some(How::Delete), false);
+    assert_eq!(models(&h).len(), 1);
+}
+
+#[test]
+fn the_same_model_in_two_tools_is_spotted() {
+    let h = home();
+    h.file(".lmstudio/models/maker/m/m.gguf", 51 << 20);
+    h.file("ComfyUI/models/checkpoints/m.gguf", 51 << 20);
+    let mut other = vec![7u8; 51 << 20];
+    other[0] = 1;
+    h.write("ComfyUI/models/checkpoints/different.gguf", &other);
+    let list = models(&h);
+    assert_eq!(list.iter().filter(|m| m.twin.is_some()).count(), 2);
+}
+
+#[test]
+fn models_too_big_for_memory_are_flagged() {
+    let h = home();
+    ollama(&h, "big/70b", &[("a", 5_000_000)]);
+    assert!(ai::models(&h.env, &Progress::default(), 4_000_000)[0].too_big);
+    assert!(!ai::models(&h.env, &Progress::default(), 16 << 30)[0].too_big);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_agent_version_in_use_is_kept() {
+    let h = home_for(if cfg!(target_os = "macos") { Os::Mac } else { Os::Linux });
+    for (v, days) in [("1.0", 30), ("1.1", 20), ("1.2", 10), ("1.3", 1)] {
+        let f = h.file(&format!(".local/share/claude/versions/{v}"), 9000);
+        h.age(&f, days);
+    }
+    assert!(h.scan("claude-code-versions").is_none(), "without the launcher we cannot tell");
+    fs::create_dir_all(h.path(".local/bin")).unwrap();
+    std::os::unix::fs::symlink(h.path(".local/share/claude/versions/1.1"), h.path(".local/bin/claude")).unwrap();
+    let names: HashSet<_> = h.scan("claude-code-versions").unwrap().items.iter().map(|i| i.path.file_name().unwrap().to_string_lossy().to_string()).collect();
+    assert_eq!(names, HashSet::from(["1.0".into(), "1.2".into()]));
+}
+
+#[test]
+fn old_agent_sessions_go_but_memory_stays() {
+    let h = home();
+    let old = h.file(".claude/projects/-code-app/old.jsonl", 9000);
+    let new = h.file(".claude/projects/-code-app/new.jsonl", 9000);
+    let memory = h.file(".claude/projects/-code-app/memory/MEMORY.md", 9000);
+    h.age(&old, 60);
+    h.age(&memory, 60);
+    let r = h.clean("claude-code-transcripts", None);
+    assert!(!old.exists() && new.exists() && memory.exists());
+    assert!(r.held > 0 && r.freed == 0, "sessions are held, not deleted");
+}
+
+// ---- Finder -------------------------------------------------------------------------------
+
+#[test]
+fn copies_are_found_and_one_is_always_kept() {
+    let h = home();
+    let mut content = vec![1u8; 2 << 20];
+    content[99] = 9;
+    let a = h.write("Documents/film.mov", &content);
+    let b = h.write("Downloads/film (1).mov", &content);
+    content[1 << 20] = 5;
+    let c = h.write("Documents/other.mov", &content);
+    let groups = finder::duplicates(&h.env, None, 1 << 20, &Progress::default()).unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].files.iter().map(|f| &f.path).collect::<Vec<_>>(), [&a, &b], "the original is the one to keep");
+    // Asking to remove every copy, or something that is not a copy, removes nothing.
+    let ask = |keep: &PathBuf, remove: Vec<PathBuf>| finder::clean_duplicates(&h.env, &[finder::KeepOne { keep: keep.clone(), remove }], None, false);
+    ask(&a, vec![a.clone(), b.clone()]);
+    ask(&a, vec![c.clone()]);
+    ask(&h.path("gone"), vec![b.clone()]);
+    assert!(a.exists() && b.exists() && c.exists());
+    ask(&a, vec![b.clone()]);
+    assert!(a.exists() && !b.exists());
+}
+
+#[test]
+fn large_copies_that_differ_in_the_middle_are_not_copies() {
+    let h = home();
+    let mut content = vec![1u8; 8 << 20];
+    h.write("Documents/a.bin", &content);
+    content[2 << 20] = 2;
+    h.write("Documents/b.bin", &content);
+    assert!(finder::duplicates(&h.env, None, 1 << 20, &Progress::default()).unwrap().is_empty());
+}
+
+#[test]
+fn big_files_are_listed_but_app_files_are_not_removable() {
+    let h = home();
+    let mine = h.file("Movies/a.mov", 2 << 20);
+    let theirs = h.file("Library/Containers/x/disk.img", 3 << 20);
+    let rows = finder::large(&h.env, None, 1 << 20, &Progress::default()).unwrap();
+    assert_eq!(rows.iter().map(|r| r.app_data).collect::<Vec<_>>(), [true, false]);
+    let r = finder::clean_files(&h.env, &[mine.clone(), theirs.clone()], None, false);
+    assert!(!mine.exists() && theirs.exists() && r.problem_count == 1);
+}
+
+#[test]
+fn project_folders_need_proof() {
+    let h = home();
+    h.file("code/app/package.json", 10);
+    let real = h.file("code/app/node_modules/x/index.js", 9000);
+    let not = h.file("Documents/target/plan.txt", 9000);
+    let rows = finder::projects(&h.env, None, &Progress::default()).unwrap();
+    assert_eq!(rows.len(), 1);
+    let r = finder::clean_projects(&h.env, &[rows[0].path.clone(), h.path("Documents/target")], Some(How::Delete), false);
+    assert!(!real.exists() && not.exists() && r.problem_count == 1);
+}
+
+#[test]
+fn the_map_adds_up() {
+    let h = home();
+    h.file("a/b/c/d/e/f/deep", 3 << 20);
+    h.file("a/top", 2 << 20);
+    h.file("small", 10);
+    let map = finder::map(&h.env, None, &Progress::default()).unwrap();
+    assert!(map.bytes >= 5 << 20);
+    assert_eq!(map.files, 3);
+    assert_eq!(map.children[0].name, "a");
+    assert_eq!(map.bytes, map.children.iter().map(|c| c.bytes).sum::<u64>());
+}
+
+// ---- Apps, advice and the API -------------------------------------------------------------
+
+#[test]
+fn uninstalling_a_mac_app_takes_only_its_own_files() {
+    let h = home_for(Os::Mac);
+    let plist = |id: &str| format!(r#"<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{id}</string></dict></plist>"#);
+    h.write("Applications/Foo.app/Contents/Info.plist", plist("com.example.foo").as_bytes());
+    h.write("Applications/Mail.app/Contents/Info.plist", plist("com.apple.mail").as_bytes());
+    h.write("Applications/Bad.app/Contents/Info.plist", plist("../..").as_bytes());
+    let own = h.file("Library/Caches/com.example.foo/x", 9000);
+    let near = h.file("Library/Caches/com.example.foobar/x", 9000);
+    let list = apps::mac(&h.env, &[h.path("Applications")], &Progress::default());
+    assert_eq!(list.len(), 1);
+    let r = apps::uninstall_mac(&h.env, &list[0], true, false);
+    assert_eq!(r.problem_count, 0, "{:?}", r.problems);
+    assert!(!h.path("Applications/Foo.app").exists() && !own.exists() && near.exists());
+}
+
+#[test]
+fn growth_compares_with_an_earlier_day() {
+    let h = home();
+    let mut ai = ai::Overview { tools: vec![ai::Tool { name: "Ollama".into(), kind: "models".into(), bytes: 1 << 30, files: 1, path: "x".into() }], models: vec![], memory: 0 };
+    assert!(advice::growth(&h.env, &[], &ai).is_empty());
+    let file = h.env.data.join("sizes.json");
+    let text = fs::read_to_string(&file).unwrap();
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+    let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    v[0]["time"] = (now - 3 * 86400).into();
+    fs::write(&file, v.to_string()).unwrap();
+    ai.tools[0].bytes = 5 << 30;
+    let g = advice::growth(&h.env, &[], &ai);
+    assert_eq!((g.len(), g[0].grew), (1, 4 << 30));
+    assert_eq!(advice::growth(&h.env, &[], &ai).len(), 1, "a second scan the same day says the same");
+}
+
+#[test]
+fn the_api_answers() {
+    let h = home();
+    h.file(&format!("{}/a", h.npm()), 50_000);
+    let call = |c: &str, a: serde_json::Value| api::call(&h.env, c, a);
+    assert!(call("start", serde_json::json!({})).unwrap()["disks"].is_array());
+    let scan = call("scan", serde_json::json!({})).unwrap();
+    assert!(scan["found"].as_array().unwrap().iter().any(|f| f["id"] == "npm-cache"));
+    let r = call("clean", serde_json::json!({ "picks": [{ "id": "npm-cache" }], "dry_run": true })).unwrap();
+    assert!(r["freed"].as_u64().unwrap() > 0);
+    for c in ["ai", "large", "duplicates", "projects", "map", "apps", "startup", "history"] {
+        call(c, serde_json::json!({})).unwrap_or_else(|e| panic!("{c}: {e}"));
+    }
+    assert!(call("format_disk", serde_json::Value::Null).is_err());
+}

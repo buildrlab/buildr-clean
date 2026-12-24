@@ -1,0 +1,174 @@
+# Temporary files, logs, bins and other operating system leftovers.
+# The format is explained in docs/RULES.md.
+
+[[rule]]
+id = "user-temp"
+name = "Temporary files"
+group = "system"
+safety = "safe"
+easy = true
+min_age_days = 2
+what = "Scratch files that apps left behind and have not touched for two days."
+after = "Nothing changes. Apps make new ones when they need them."
+mac = ["{temp}/*"]
+windows = ["{temp}/*"]
+linux = ["{temp}/*"]
+# Live AI agent scratch folders and sockets can sit here for a long session.
+exclude = ["{temp}/claude*", "{temp}/com.apple.*", "{temp}/.*-unix", "{temp}/ssh-*", "{temp}/systemd-*", "{temp}/tmux-*"]
+
+[[rule]]
+id = "windows-temp"
+name = "Windows temporary files"
+group = "system"
+safety = "safe"
+easy = true
+min_age_days = 2
+what = "Scratch files left by Windows and by installers."
+after = "Nothing changes. Files that Windows protects are skipped."
+windows = ["{windir}/Temp/*"]
+
+[[rule]]
+id = "recycle-bin"
+name = "Trash and Recycle Bin"
+group = "system"
+safety = "check"
+kind = "trash"
+what = "Files you already deleted, which still take up space until the bin is emptied."
+after = "They are gone for good. This one cannot be undone."
+
+[[rule]]
+id = "user-logs"
+name = "Old app logs"
+group = "system"
+safety = "safe"
+easy = true
+min_age_days = 14
+what = "Diaries that apps keep about what they did. Only entries older than two weeks."
+after = "Nothing changes, unless you are in the middle of a support case that needs them."
+mac = ["~/Library/Logs/*"]
+linux = ["~/.local/state/*/log*"]
+
+[[rule]]
+id = "crash-reports"
+name = "Crash reports"
+group = "system"
+safety = "safe"
+easy = true
+min_age_days = 7
+what = "Reports saved when an app crashed."
+after = "Nothing changes. New crashes still make new reports."
+mac = ["~/Library/Logs/DiagnosticReports/*", "~/Library/Application Support/CrashReporter/*"]
+windows = ["{local}/CrashDumps/*", "{local}/Microsoft/Windows/WER/ReportArchive/*", "{local}/Microsoft/Windows/WER/ReportQueue/*"]
+
+[[rule]]
+id = "windows-memory-dumps"
+name = "Windows memory dumps"
+group = "system"
+safety = "check"
+min_age_days = 7
+what = "A copy of memory that Windows saves after a blue screen. It can be as large as your RAM."
+after = "Support can no longer study that crash. Needs the app to run as administrator."
+windows = ["{windir}/MEMORY.DMP", "{windir}/Minidump/*", "{windir}/LiveKernelReports/*.dmp"]
+
+[[rule]]
+id = "windows-update-downloads"
+name = "Windows Update downloads"
+group = "system"
+safety = "check"
+min_age_days = 10
+what = "Update installers that Windows has already downloaded."
+after = "Windows downloads an update again if it still needs it. Needs the app to run as administrator."
+windows = ["{windir}/SoftwareDistribution/Download/*"]
+
+[[rule]]
+id = "windows-shader-cache"
+name = "Graphics shader cache"
+group = "system"
+safety = "safe"
+easy = true
+what = "Ready-made graphics code for games and apps."
+after = "The first launch of a game may stutter while it is rebuilt."
+windows = ["{local}/D3DSCache/*", "{local}/NVIDIA/DXCache/*", "{local}/NVIDIA/GLCache/*", "{local}/AMD/DxCache/*", "{local}/AMD/DxcCache/*"]
+
+[[rule]]
+id = "windows-internet-cache"
+name = "Windows web cache"
+group = "system"
+safety = "safe"
+easy = true
+what = "Web content kept by Windows and older apps."
+after = "It is downloaded again when needed."
+windows = ["{local}/Microsoft/Windows/INetCache/*"]
+
+[[rule]]
+id = "thumbnails"
+name = "Thumbnail previews"
+group = "system"
+safety = "safe"
+what = "Small preview pictures of your files. The files themselves are not touched."
+after = "Folders full of photos open a little slower the first time."
+windows = ["{local}/Microsoft/Windows/Explorer/thumbcache_*.db", "{local}/Microsoft/Windows/Explorer/iconcache_*.db"]
+linux = ["~/.cache/thumbnails/*"]
+
+[[rule]]
+id = "mac-app-caches"
+name = "Other app caches"
+group = "apps"
+safety = "check"
+min_age_days = 30
+what = "Working copies that apps can make again, from apps that have not used them for a month."
+after = "Those apps may be slower the next time you open them."
+mac = ["~/Library/Caches/*"]
+# These have their own entries, or are caches whose owner reacts badly to losing them.
+exclude = [
+  "~/Library/Caches/com.apple.*", "~/Library/Caches/CloudKit", "~/Library/Caches/FamilyCircle", "~/Library/Caches/GeoServices",
+  "~/Library/Caches/Homebrew", "~/Library/Caches/pip", "~/Library/Caches/Yarn", "~/Library/Caches/go-build", "~/Library/Caches/CocoaPods",
+  "~/Library/Caches/ms-playwright*", "~/Library/Caches/Google", "~/Library/Caches/Firefox", "~/Library/Caches/Microsoft Edge",
+  "~/Library/Caches/BraveSoftware", "~/Library/Caches/com.spotify.client", "~/Library/Caches/pypoetry", "~/Library/Caches/org.swift.swiftpm",
+  "~/Library/Caches/JetBrains", "~/Library/Caches/Arc", "~/Library/Caches/node-gyp", "~/Library/Caches/pnpm", "~/Library/Caches/deno",
+]
+
+[[rule]]
+id = "ios-updates"
+name = "iPhone and iPad update files"
+group = "system"
+safety = "safe"
+easy = true
+what = "Installers for iPhone and iPad software, usually several GB each."
+after = "Finder or iTunes downloads the current one if you restore a device."
+mac = ["~/Library/iTunes/iPhone Software Updates/*.ipsw", "~/Library/iTunes/iPad Software Updates/*.ipsw"]
+windows = ["{roaming}/Apple Computer/iTunes/iPhone Software Updates/*.ipsw", "{roaming}/Apple Computer/iTunes/iPad Software Updates/*.ipsw"]
+
+[[rule]]
+id = "ios-backups"
+name = "iPhone and iPad backups"
+group = "personal"
+safety = "careful"
+what = "Full backups of your phone or tablet, stored on this computer."
+after = "You cannot restore a device from a backup that is gone. Check iCloud has a recent one first."
+mac = ["~/Library/Application Support/MobileSync/Backup/*"]
+windows = ["{roaming}/Apple Computer/MobileSync/Backup/*", "~/Apple/MobileSync/Backup/*"]
+
+[[rule]]
+id = "old-installers"
+name = "Old installers in Downloads"
+group = "personal"
+safety = "check"
+min_age_days = 30
+what = "Setup files you downloaded more than a month ago. Most are finished with once the app is installed."
+after = "You would download the installer again if you ever need it."
+mac = ["~/Downloads/*.dmg", "~/Downloads/*.pkg", "~/Downloads/*.xip"]
+windows = ["~/Downloads/*.msi", "~/Downloads/*setup*.exe", "~/Downloads/*Setup*.exe", "~/Downloads/*installer*.exe", "~/Downloads/*Installer*.exe"]
+linux = ["~/Downloads/*.deb", "~/Downloads/*.rpm", "~/Downloads/*.AppImage"]
+
+[[rule]]
+id = "unfinished-downloads"
+name = "Unfinished downloads"
+group = "personal"
+safety = "check"
+min_age_days = 7
+what = "Downloads that stopped part way through more than a week ago."
+after = "The download starts from the beginning if you try it again."
+mac = ["~/Downloads/*.crdownload", "~/Downloads/*.part", "~/Downloads/*.download"]
+windows = ["~/Downloads/*.crdownload", "~/Downloads/*.part", "~/Downloads/*.partial"]
+linux = ["~/Downloads/*.crdownload", "~/Downloads/*.part"]

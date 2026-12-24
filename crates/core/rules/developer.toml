@@ -1,0 +1,278 @@
+# Developer tools. Package caches can always be downloaded again.
+
+[[rule]]
+id = "npm-cache"
+name = "npm cache"
+group = "developer"
+safety = "safe"
+what = "JavaScript packages npm has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/.npm/_cacache", "~/.npm/_npx"]
+windows = ["{local}/npm-cache/_cacache", "{local}/npm-cache/_npx"]
+linux = ["~/.npm/_cacache", "~/.npm/_npx"]
+
+[[rule]]
+id = "npm-logs"
+name = "npm logs"
+group = "developer"
+safety = "safe"
+what = "Debug logs from past npm commands."
+after = "Nothing changes."
+mac = ["~/.npm/_logs/*"]
+windows = ["{local}/npm-cache/_logs/*"]
+linux = ["~/.npm/_logs/*"]
+
+[[rule]]
+id = "yarn-cache"
+name = "Yarn cache"
+group = "developer"
+safety = "safe"
+what = "JavaScript packages Yarn has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"]
+windows = ["{local}/Yarn/Cache", "{local}/Yarn/Berry/cache"]
+linux = ["~/.cache/yarn", "~/.yarn/berry/cache"]
+
+[[rule]]
+id = "pnpm-store"
+name = "pnpm store"
+group = "developer"
+safety = "check"
+what = "Packages that pnpm shares between your projects. The size shown counts only files no project still uses."
+after = "New installs download again. Installed projects keep working. The gentler option is: pnpm store prune"
+mac = ["~/Library/pnpm/store"]
+windows = ["{local}/pnpm/store"]
+linux = ["~/.local/share/pnpm/store"]
+
+[[rule]]
+id = "bun-cache"
+name = "Bun cache"
+group = "developer"
+safety = "safe"
+what = "Packages Bun has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/.bun/install/cache"]
+windows = ["~/.bun/install/cache"]
+linux = ["~/.bun/install/cache"]
+
+[[rule]]
+id = "pip-cache"
+name = "pip cache"
+group = "developer"
+safety = "safe"
+what = "Python packages pip has downloaded or built."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/pip"]
+windows = ["{local}/pip/cache"]
+linux = ["~/.cache/pip"]
+
+[[rule]]
+id = "uv-cache"
+name = "uv cache"
+group = "developer"
+safety = "safe"
+what = "Python packages uv has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/.cache/uv"]
+windows = ["{local}/uv/cache"]
+linux = ["~/.cache/uv"]
+
+[[rule]]
+id = "poetry-cache"
+name = "Poetry cache"
+group = "developer"
+safety = "safe"
+what = "Python packages Poetry has downloaded. Its virtual environments are kept."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/pypoetry/cache", "~/Library/Caches/pypoetry/artifacts"]
+windows = ["{local}/pypoetry/Cache/cache", "{local}/pypoetry/Cache/artifacts"]
+linux = ["~/.cache/pypoetry/cache", "~/.cache/pypoetry/artifacts"]
+
+[[rule]]
+id = "conda-pkgs"
+name = "Conda package archives"
+group = "developer"
+safety = "safe"
+what = "Downloaded .conda and .tar.bz2 archives that have already been unpacked."
+after = "Packages download again the next time you install them."
+mac = ["~/miniconda3/pkgs/*.conda", "~/miniconda3/pkgs/*.tar.bz2", "~/anaconda3/pkgs/*.conda", "~/anaconda3/pkgs/*.tar.bz2", "~/miniforge3/pkgs/*.conda", "~/miniforge3/pkgs/*.tar.bz2"]
+windows = ["~/miniconda3/pkgs/*.conda", "~/miniconda3/pkgs/*.tar.bz2", "~/anaconda3/pkgs/*.conda", "~/anaconda3/pkgs/*.tar.bz2", "~/miniforge3/pkgs/*.conda", "~/miniforge3/pkgs/*.tar.bz2"]
+linux = ["~/miniconda3/pkgs/*.conda", "~/miniconda3/pkgs/*.tar.bz2", "~/anaconda3/pkgs/*.conda", "~/anaconda3/pkgs/*.tar.bz2", "~/miniforge3/pkgs/*.conda", "~/miniforge3/pkgs/*.tar.bz2"]
+
+[[rule]]
+id = "cargo-cache"
+name = "Cargo downloads"
+group = "developer"
+safety = "safe"
+what = "Rust crates that Cargo has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"]
+windows = ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"]
+linux = ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"]
+
+[[rule]]
+id = "go-build-cache"
+name = "Go build cache"
+group = "developer"
+safety = "safe"
+what = "Compiled Go packages and test results."
+after = "The next Go build is slower."
+mac = ["~/Library/Caches/go-build"]
+windows = ["{local}/go-build"]
+linux = ["~/.cache/go-build"]
+
+[[rule]]
+id = "gradle-cache"
+name = "Gradle caches"
+group = "developer"
+safety = "check"
+apps = ["gradle"]
+what = "Libraries and build results kept by Gradle."
+after = "The next Android or Java build is much slower and needs the internet."
+mac = ["~/.gradle/caches", "~/.gradle/wrapper/dists"]
+windows = ["~/.gradle/caches", "~/.gradle/wrapper/dists"]
+linux = ["~/.gradle/caches", "~/.gradle/wrapper/dists"]
+
+[[rule]]
+id = "nuget-cache"
+name = "NuGet download cache"
+group = "developer"
+safety = "safe"
+what = "Web responses kept by NuGet. Installed packages stay."
+after = "Packages download again the next time you install them."
+mac = ["~/.local/share/NuGet/http-cache"]
+windows = ["{local}/NuGet/v3-cache"]
+linux = ["~/.local/share/NuGet/http-cache"]
+
+[[rule]]
+id = "composer-cache"
+name = "Composer cache"
+group = "developer"
+safety = "safe"
+what = "PHP packages Composer has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/composer"]
+windows = ["{local}/Composer"]
+linux = ["~/.cache/composer"]
+
+[[rule]]
+id = "homebrew-cache"
+name = "Homebrew downloads"
+group = "developer"
+safety = "safe"
+what = "Installers Homebrew keeps after installing."
+after = "Nothing changes for installed tools."
+mac = ["~/Library/Caches/Homebrew/downloads/*", "~/Library/Caches/Homebrew/*.bottle*"]
+
+[[rule]]
+id = "cocoapods-cache"
+name = "CocoaPods cache"
+group = "developer"
+safety = "safe"
+what = "iOS libraries CocoaPods has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/CocoaPods"]
+
+[[rule]]
+id = "swiftpm-cache"
+name = "Swift package cache"
+group = "developer"
+safety = "safe"
+what = "Swift packages Xcode has downloaded."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/org.swift.swiftpm"]
+
+[[rule]]
+id = "xcode-derived-data"
+name = "Xcode derived data"
+group = "developer"
+safety = "safe"
+apps = ["Xcode"]
+what = "Build results and indexes for your Xcode projects."
+after = "The next build of each project is slower."
+mac = ["~/Library/Developer/Xcode/DerivedData/*"]
+
+[[rule]]
+id = "xcode-device-support"
+name = "Xcode device support"
+group = "developer"
+safety = "check"
+apps = ["Xcode"]
+what = "Debug symbols for each iOS version you have plugged in."
+after = "Xcode copies them again when you connect that device."
+mac = ["~/Library/Developer/Xcode/iOS DeviceSupport/*", "~/Library/Developer/Xcode/watchOS DeviceSupport/*"]
+
+[[rule]]
+id = "xcode-archives"
+name = "Xcode archives"
+group = "developer"
+safety = "careful"
+what = "Builds you archived, including the symbols needed to read crash reports from released apps."
+after = "You cannot re-submit those builds or read their crash reports."
+mac = ["~/Library/Developer/Xcode/Archives/*"]
+
+[[rule]]
+id = "simulator-caches"
+name = "iOS Simulator caches"
+group = "developer"
+safety = "safe"
+apps = ["Simulator"]
+what = "Files the simulator can make again."
+after = "The simulator starts slower once."
+mac = ["~/Library/Developer/CoreSimulator/Caches"]
+
+[[rule]]
+id = "jetbrains-cache"
+name = "JetBrains caches"
+group = "developer"
+safety = "check"
+apps = ["idea", "pycharm", "webstorm", "goland", "rider", "idea64", "pycharm64", "webstorm64"]
+what = "Indexes for IntelliJ, PyCharm, WebStorm and friends."
+after = "Projects are indexed again when opened. Local History older than that is lost."
+mac = ["~/Library/Caches/JetBrains/*"]
+windows = ["{local}/JetBrains/*/caches", "{local}/JetBrains/*/index"]
+linux = ["~/.cache/JetBrains/*"]
+
+[[rule]]
+id = "playwright-browsers"
+name = "Playwright browsers"
+group = "developer"
+safety = "check"
+what = "Test browsers downloaded by Playwright."
+after = "Run: npx playwright install, before your next browser test."
+mac = ["~/Library/Caches/ms-playwright"]
+windows = ["{local}/ms-playwright"]
+linux = ["~/.cache/ms-playwright"]
+
+[[rule]]
+id = "puppeteer-browsers"
+name = "Puppeteer browsers"
+group = "developer"
+safety = "check"
+what = "Test browsers downloaded by Puppeteer."
+after = "Puppeteer downloads one again on the next install."
+mac = ["~/.cache/puppeteer"]
+windows = ["~/.cache/puppeteer"]
+linux = ["~/.cache/puppeteer"]
+
+[[rule]]
+id = "cypress-cache"
+name = "Cypress versions"
+group = "developer"
+safety = "check"
+what = "Every version of the Cypress app you have installed."
+after = "Cypress downloads the version it needs on the next install."
+mac = ["~/Library/Caches/Cypress"]
+windows = ["{local}/Cypress/Cache"]
+linux = ["~/.cache/Cypress"]
+
+[[rule]]
+id = "electron-cache"
+name = "Electron downloads"
+group = "developer"
+safety = "safe"
+what = "Electron versions downloaded by projects."
+after = "Packages download again the next time you install them."
+mac = ["~/Library/Caches/electron", "~/Library/Caches/electron-builder"]
+windows = ["{local}/electron/Cache", "{local}/electron-builder/Cache"]
+linux = ["~/.cache/electron", "~/.cache/electron-builder"]

@@ -1,0 +1,262 @@
+# AI coding agents, AI editors and the libraries around local models.
+# Models themselves are handled in src/ai.rs, because their files are shared and linked.
+
+[[rule]]
+id = "claude-code-scratch"
+name = "Claude Code logs and leftovers"
+group = "ai"
+safety = "safe"
+easy = true
+min_age_days = 7
+what = "Debug logs, shell snapshots and folders that old versions left behind."
+after = "Nothing you would notice."
+mac = ["{claude}/debug/*", "{claude}/shell-snapshots/*", "{claude}/statsig/*", "{claude}/todos/*", "{claude}/logs/*", "{claude}/image-cache/*"]
+windows = ["{claude}/debug/*", "{claude}/shell-snapshots/*", "{claude}/statsig/*", "{claude}/todos/*", "{claude}/logs/*", "{claude}/image-cache/*"]
+linux = ["{claude}/debug/*", "{claude}/shell-snapshots/*", "{claude}/statsig/*", "{claude}/todos/*", "{claude}/logs/*", "{claude}/image-cache/*"]
+
+[[rule]]
+id = "claude-code-transcripts"
+name = "Claude Code sessions older than 30 days"
+group = "ai"
+safety = "careful"
+min_age_days = 30
+tip = "Claude Code already removes sessions after 30 days. If this is large, look for a higher cleanupPeriodDays in ~/.claude/settings.json."
+what = "Saved conversations, including tool output and pasted text. Project memory is kept."
+after = "You cannot resume or rewind those sessions."
+mac = ["{claude}/projects/*/*.jsonl", "{claude}/projects/*/????????-????-????-????-????????????"]
+windows = ["{claude}/projects/*/*.jsonl", "{claude}/projects/*/????????-????-????-????-????????????"]
+linux = ["{claude}/projects/*/*.jsonl", "{claude}/projects/*/????????-????-????-????-????????????"]
+
+[[rule]]
+id = "claude-code-file-history"
+name = "Claude Code file snapshots"
+group = "ai"
+safety = "check"
+min_age_days = 30
+what = "Copies of files from before Claude changed them, for sessions older than a month."
+after = "You cannot rewind file changes in those old sessions."
+mac = ["{claude}/file-history/*"]
+windows = ["{claude}/file-history/*"]
+linux = ["{claude}/file-history/*"]
+
+[[rule]]
+id = "claude-code-versions"
+name = "Old Claude Code versions"
+group = "ai"
+safety = "safe"
+easy = true
+keep_linked = ["~/.local/bin/claude"]
+what = "Past versions of the program. The one in use and the newest are always kept."
+after = "Nothing changes."
+mac = ["~/.local/share/claude/versions/*"]
+linux = ["~/.local/share/claude/versions/*"]
+
+[[rule]]
+id = "claude-desktop-cache"
+name = "Claude desktop app cache"
+group = "ai"
+safety = "safe"
+easy = true
+apps = ["Claude", "claude-desktop"]
+what = "Pictures and code the app keeps so it opens quickly."
+after = "The app downloads them again. Your chats are in your account."
+mac = ["~/Library/Application Support/Claude/Cache", "~/Library/Application Support/Claude/Code Cache", "~/Library/Application Support/Claude/GPUCache"]
+windows = ["{roaming}/Claude/Cache", "{roaming}/Claude/Code Cache", "{roaming}/Claude/GPUCache"]
+linux = ["~/.config/Claude/Cache", "~/.config/Claude/Code Cache", "~/.config/Claude/GPUCache"]
+
+[[rule]]
+id = "codex-sessions"
+name = "Codex sessions older than 30 days"
+group = "ai"
+safety = "careful"
+min_age_days = 30
+what = "Saved Codex conversations and what its tools printed."
+after = "You cannot resume or look back at those sessions."
+mac = ["{codex}/sessions/*/*/*", "{codex}/archived_sessions/*"]
+windows = ["{codex}/sessions/*/*/*", "{codex}/archived_sessions/*"]
+linux = ["{codex}/sessions/*/*/*", "{codex}/archived_sessions/*"]
+
+[[rule]]
+id = "codex-logs"
+name = "Codex logs"
+group = "ai"
+safety = "safe"
+easy = true
+min_age_days = 7
+what = "Debug logs from Codex."
+after = "Nothing you would notice."
+mac = ["{codex}/log/*"]
+windows = ["{codex}/log/*"]
+linux = ["{codex}/log/*"]
+
+[[rule]]
+id = "codex-versions"
+name = "Old Codex versions"
+group = "ai"
+safety = "safe"
+easy = true
+keep_linked = ["{codex}/packages/standalone/current"]
+what = "Past versions of the program. The one in use and the newest are always kept."
+after = "Nothing changes."
+mac = ["{codex}/packages/standalone/releases/*"]
+linux = ["{codex}/packages/standalone/releases/*"]
+
+[[rule]]
+id = "gemini-sessions"
+name = "Gemini CLI saved chats and checkpoints"
+group = "ai"
+safety = "careful"
+min_age_days = 30
+what = "Chats and checkpoints Gemini CLI keeps for each project, untouched for a month."
+after = "You cannot resume those chats or restore those checkpoints."
+mac = ["~/.gemini/tmp/*"]
+windows = ["~/.gemini/tmp/*"]
+linux = ["~/.gemini/tmp/*"]
+
+[[rule]]
+id = "cursor-agent-versions"
+name = "Old Cursor Agent versions"
+group = "ai"
+safety = "safe"
+easy = true
+keep_linked = ["~/.local/bin/cursor-agent"]
+what = "Past versions of the program. The one in use and the newest are always kept."
+after = "Nothing changes."
+mac = ["~/.local/share/cursor-agent/versions/*"]
+linux = ["~/.local/share/cursor-agent/versions/*"]
+
+[[rule]]
+id = "cursor-cache"
+name = "Cursor cache"
+group = "ai"
+safety = "safe"
+easy = true
+apps = ["Cursor", "cursor"]
+what = "Web cache, old compiled code, logs and extension installers."
+after = "The editor opens slower once. Settings, extensions and chats stay."
+mac = ["~/Library/Application Support/Cursor/Cache", "~/Library/Application Support/Cursor/Code Cache", "~/Library/Application Support/Cursor/GPUCache", "~/Library/Application Support/Cursor/CachedData", "~/Library/Application Support/Cursor/CachedExtensionVSIXs", "~/Library/Application Support/Cursor/CachedProfilesData", "~/Library/Application Support/Cursor/logs"]
+windows = ["{roaming}/Cursor/Cache", "{roaming}/Cursor/Code Cache", "{roaming}/Cursor/GPUCache", "{roaming}/Cursor/CachedData", "{roaming}/Cursor/CachedExtensionVSIXs", "{roaming}/Cursor/CachedProfilesData", "{roaming}/Cursor/logs"]
+linux = ["~/.config/Cursor/Cache", "~/.config/Cursor/Code Cache", "~/.config/Cursor/GPUCache", "~/.config/Cursor/CachedData", "~/.config/Cursor/CachedExtensionVSIXs", "~/.config/Cursor/CachedProfilesData", "~/.config/Cursor/logs"]
+
+[[rule]]
+id = "cursor-workspaces"
+name = "Cursor data for old workspaces"
+group = "ai"
+safety = "careful"
+apps = ["Cursor", "cursor"]
+min_age_days = 90
+what = "Layout, search and AI chat history for folders you have not opened for 90 days."
+after = "Chats and layout for those folders are lost. Your code is not touched."
+mac = ["~/Library/Application Support/Cursor/User/workspaceStorage/*"]
+windows = ["{roaming}/Cursor/User/workspaceStorage/*"]
+linux = ["~/.config/Cursor/User/workspaceStorage/*"]
+
+[[rule]]
+id = "windsurf-cache"
+name = "Windsurf cache"
+group = "ai"
+safety = "safe"
+easy = true
+apps = ["Windsurf", "windsurf"]
+what = "Web cache, old compiled code, logs and extension installers."
+after = "The editor opens slower once. Settings, extensions and chats stay."
+mac = ["~/Library/Application Support/Windsurf/Cache", "~/Library/Application Support/Windsurf/Code Cache", "~/Library/Application Support/Windsurf/GPUCache", "~/Library/Application Support/Windsurf/CachedData", "~/Library/Application Support/Windsurf/CachedExtensionVSIXs", "~/Library/Application Support/Windsurf/CachedProfilesData", "~/Library/Application Support/Windsurf/logs"]
+windows = ["{roaming}/Windsurf/Cache", "{roaming}/Windsurf/Code Cache", "{roaming}/Windsurf/GPUCache", "{roaming}/Windsurf/CachedData", "{roaming}/Windsurf/CachedExtensionVSIXs", "{roaming}/Windsurf/CachedProfilesData", "{roaming}/Windsurf/logs"]
+linux = ["~/.config/Windsurf/Cache", "~/.config/Windsurf/Code Cache", "~/.config/Windsurf/GPUCache", "~/.config/Windsurf/CachedData", "~/.config/Windsurf/CachedExtensionVSIXs", "~/.config/Windsurf/CachedProfilesData", "~/.config/Windsurf/logs"]
+
+[[rule]]
+id = "windsurf-workspaces"
+name = "Windsurf data for old workspaces"
+group = "ai"
+safety = "careful"
+apps = ["Windsurf", "windsurf"]
+min_age_days = 90
+what = "Layout, search and AI chat history for folders you have not opened for 90 days."
+after = "Chats and layout for those folders are lost. Your code is not touched."
+mac = ["~/Library/Application Support/Windsurf/User/workspaceStorage/*"]
+windows = ["{roaming}/Windsurf/User/workspaceStorage/*"]
+linux = ["~/.config/Windsurf/User/workspaceStorage/*"]
+
+[[rule]]
+id = "vscode-cache"
+name = "VS Code cache"
+group = "ai"
+safety = "safe"
+easy = true
+apps = ["Code", "Visual Studio Code"]
+what = "Web cache, old compiled code, logs and extension installers."
+after = "The editor opens slower once. Settings, extensions and chats stay."
+mac = ["~/Library/Application Support/Code/Cache", "~/Library/Application Support/Code/Code Cache", "~/Library/Application Support/Code/GPUCache", "~/Library/Application Support/Code/CachedData", "~/Library/Application Support/Code/CachedExtensionVSIXs", "~/Library/Application Support/Code/CachedProfilesData", "~/Library/Application Support/Code/logs"]
+windows = ["{roaming}/Code/Cache", "{roaming}/Code/Code Cache", "{roaming}/Code/GPUCache", "{roaming}/Code/CachedData", "{roaming}/Code/CachedExtensionVSIXs", "{roaming}/Code/CachedProfilesData", "{roaming}/Code/logs"]
+linux = ["~/.config/Code/Cache", "~/.config/Code/Code Cache", "~/.config/Code/GPUCache", "~/.config/Code/CachedData", "~/.config/Code/CachedExtensionVSIXs", "~/.config/Code/CachedProfilesData", "~/.config/Code/logs"]
+
+[[rule]]
+id = "vscode-workspaces"
+name = "VS Code data for old workspaces"
+group = "ai"
+safety = "careful"
+apps = ["Code", "Visual Studio Code"]
+min_age_days = 90
+what = "Layout, search and AI chat history for folders you have not opened for 90 days."
+after = "Chats and layout for those folders are lost. Your code is not touched."
+mac = ["~/Library/Application Support/Code/User/workspaceStorage/*"]
+windows = ["{roaming}/Code/User/workspaceStorage/*"]
+linux = ["~/.config/Code/User/workspaceStorage/*"]
+
+[[rule]]
+id = "cursor-snapshots"
+name = "Cursor agent snapshots"
+group = "ai"
+safety = "check"
+apps = ["Cursor", "cursor"]
+min_age_days = 30
+what = "Copies of your projects that Cursor takes so an agent's changes can be reverted, untouched for a month."
+after = "You cannot revert old agent changes from inside Cursor."
+mac = ["~/Library/Application Support/Cursor/snapshots/*"]
+windows = ["{roaming}/Cursor/snapshots/*"]
+linux = ["~/.config/Cursor/snapshots/*"]
+
+[[rule]]
+id = "huggingface-xet"
+name = "Hugging Face transfer cache"
+group = "ai"
+safety = "safe"
+easy = true
+what = "Pieces of past model downloads. The models themselves stay."
+after = "Similar downloads are slower once."
+mac = ["{hf}/xet"]
+windows = ["{hf}/xet"]
+linux = ["{hf}/xet"]
+
+[[rule]]
+id = "torch-cache"
+name = "PyTorch model cache"
+group = "ai"
+safety = "check"
+what = "Weights downloaded by torch.hub."
+after = "They download again the next time a script asks for them."
+mac = ["~/.cache/torch"]
+windows = ["~/.cache/torch"]
+linux = ["~/.cache/torch"]
+
+[[rule]]
+id = "whisper-cache"
+name = "Whisper models"
+group = "ai"
+safety = "check"
+what = "Speech models downloaded by OpenAI Whisper."
+after = "They download again the next time you transcribe."
+mac = ["~/.cache/whisper"]
+windows = ["~/.cache/whisper"]
+linux = ["~/.cache/whisper"]
+
+[[rule]]
+id = "keras-cache"
+name = "Keras and TensorFlow downloads"
+group = "ai"
+safety = "check"
+what = "Example datasets and weights downloaded by Keras."
+after = "They download again when a script asks."
+mac = ["~/.keras/datasets", "~/.keras/models"]
+windows = ["~/.keras/datasets", "~/.keras/models"]
+linux = ["~/.keras/datasets", "~/.keras/models"]

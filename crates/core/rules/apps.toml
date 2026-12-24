@@ -1,0 +1,153 @@
+# Caches of everyday desktop apps.
+
+[[rule]]
+id = "slack-cache"
+name = "Slack cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Slack", "slack"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Slack/Cache", "~/Library/Application Support/Slack/Code Cache", "~/Library/Application Support/Slack/GPUCache"]
+windows = ["{roaming}/Slack/Cache", "{roaming}/Slack/Code Cache", "{roaming}/Slack/GPUCache"]
+linux = ["~/.config/Slack/Cache", "~/.config/Slack/Code Cache", "~/.config/Slack/GPUCache"]
+
+[[rule]]
+id = "discord-cache"
+name = "Discord cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Discord"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/discord/Cache", "~/Library/Application Support/discord/Code Cache", "~/Library/Application Support/discord/GPUCache"]
+windows = ["{roaming}/discord/Cache", "{roaming}/discord/Code Cache", "{roaming}/discord/GPUCache"]
+linux = ["~/.config/discord/Cache", "~/.config/discord/Code Cache", "~/.config/discord/GPUCache"]
+
+[[rule]]
+id = "teams-classic-cache"
+name = "Microsoft Teams (classic) cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Teams"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Microsoft/Teams/Cache", "~/Library/Application Support/Microsoft/Teams/Code Cache", "~/Library/Application Support/Microsoft/Teams/GPUCache"]
+windows = ["{roaming}/Microsoft/Teams/Cache", "{roaming}/Microsoft/Teams/Code Cache", "{roaming}/Microsoft/Teams/GPUCache"]
+linux = ["~/.config/Microsoft/Teams/Cache", "~/.config/Microsoft/Teams/Code Cache", "~/.config/Microsoft/Teams/GPUCache"]
+
+[[rule]]
+id = "notion-cache"
+name = "Notion cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Notion"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Notion/Cache", "~/Library/Application Support/Notion/Code Cache", "~/Library/Application Support/Notion/GPUCache"]
+windows = ["{roaming}/Notion/Cache", "{roaming}/Notion/Code Cache", "{roaming}/Notion/GPUCache"]
+linux = ["~/.config/Notion/Cache", "~/.config/Notion/Code Cache", "~/.config/Notion/GPUCache"]
+
+[[rule]]
+id = "figma-cache"
+name = "Figma cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Figma"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Figma/Cache", "~/Library/Application Support/Figma/Code Cache", "~/Library/Application Support/Figma/GPUCache"]
+windows = ["{roaming}/Figma/Cache", "{roaming}/Figma/Code Cache", "{roaming}/Figma/GPUCache"]
+linux = ["~/.config/Figma/Cache", "~/.config/Figma/Code Cache", "~/.config/Figma/GPUCache"]
+
+[[rule]]
+id = "postman-cache"
+name = "Postman cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Postman"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Postman/Cache", "~/Library/Application Support/Postman/Code Cache", "~/Library/Application Support/Postman/GPUCache"]
+windows = ["{roaming}/Postman/Cache", "{roaming}/Postman/Code Cache", "{roaming}/Postman/GPUCache"]
+linux = ["~/.config/Postman/Cache", "~/.config/Postman/Code Cache", "~/.config/Postman/GPUCache"]
+
+[[rule]]
+id = "signal-cache"
+name = "Signal cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Signal"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/Signal/Cache", "~/Library/Application Support/Signal/Code Cache", "~/Library/Application Support/Signal/GPUCache"]
+windows = ["{roaming}/Signal/Cache", "{roaming}/Signal/Code Cache", "{roaming}/Signal/GPUCache"]
+linux = ["~/.config/Signal/Cache", "~/.config/Signal/Code Cache", "~/.config/Signal/GPUCache"]
+
+[[rule]]
+id = "obsidian-cache"
+name = "Obsidian cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Obsidian"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your messages, notes and sign-in stay."
+mac = ["~/Library/Application Support/obsidian/Cache", "~/Library/Application Support/obsidian/Code Cache", "~/Library/Application Support/obsidian/GPUCache"]
+windows = ["{roaming}/obsidian/Cache", "{roaming}/obsidian/Code Cache", "{roaming}/obsidian/GPUCache"]
+linux = ["~/.config/obsidian/Cache", "~/.config/obsidian/Code Cache", "~/.config/obsidian/GPUCache"]
+
+[[rule]]
+id = "spotify-cache"
+name = "Spotify cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Spotify", "spotify"]
+what = "Songs Spotify keeps so they start quickly. Not your downloaded playlists."
+after = "Songs stream again the next time you play them."
+mac = ["~/Library/Caches/com.spotify.client/Data", "~/Library/Caches/com.spotify.client/Browser"]
+windows = ["{local}/Spotify/Data", "{local}/Spotify/Browser"]
+linux = ["~/.cache/spotify/Data"]
+
+[[rule]]
+id = "steam-cache"
+name = "Steam web and shader cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["steam", "Steam", "steam_osx"]
+what = "Store pages and prepared graphics. Your games and saves are not touched."
+after = "Games may prepare graphics again on the first launch."
+mac = ["~/Library/Application Support/Steam/appcache/httpcache", "~/Library/Application Support/Steam/config/htmlcache"]
+windows = ["{local}/Steam/htmlcache"]
+linux = ["~/.steam/steam/appcache/httpcache"]
+
+[[rule]]
+id = "zoom-recordings"
+name = "Zoom recordings"
+group = "personal"
+safety = "careful"
+what = "Meetings you recorded to this computer."
+after = "The recordings are gone, unless you have copies elsewhere."
+mac = ["~/Documents/Zoom/*"]
+windows = ["~/Documents/Zoom/*"]
+linux = ["~/Documents/Zoom/*"]
+
+[[rule]]
+id = "adobe-media-cache"
+name = "Adobe media cache"
+group = "apps"
+safety = "safe"
+apps = ["Adobe Premiere Pro", "AfterFX", "Adobe After Effects"]
+what = "Working files for Premiere Pro and After Effects."
+after = "Projects take longer to open once while previews are rebuilt."
+mac = ["~/Library/Application Support/Adobe/Common/Media Cache Files", "~/Library/Application Support/Adobe/Common/Media Cache"]
+windows = ["{roaming}/Adobe/Common/Media Cache Files", "{roaming}/Adobe/Common/Media Cache"]

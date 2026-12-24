@@ -1,0 +1,216 @@
+# Web browsers. Caches are safe. History and cookies are yours to decide, so they are never preselected.
+
+[[rule]]
+id = "chrome-cache"
+name = "Google Chrome cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Google Chrome", "chrome"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/Google/Chrome/Default/Cache", "~/Library/Caches/Google/Chrome/Default/Code Cache", "~/Library/Caches/Google/Chrome/Profile */Cache", "~/Library/Caches/Google/Chrome/Profile */Code Cache", "~/Library/Application Support/Google/Chrome/Default/GPUCache", "~/Library/Application Support/Google/Chrome/Profile */GPUCache"]
+windows = ["{local}/Google/Chrome/User Data/Default/Cache", "{local}/Google/Chrome/User Data/Default/Code Cache", "{local}/Google/Chrome/User Data/Default/GPUCache", "{local}/Google/Chrome/User Data/Profile */Cache", "{local}/Google/Chrome/User Data/Profile */Code Cache", "{local}/Google/Chrome/User Data/Profile */GPUCache"]
+linux = ["~/.cache/google-chrome/Default/Cache", "~/.cache/google-chrome/Default/Code Cache", "~/.cache/google-chrome/Profile */Cache", "~/.cache/google-chrome/Profile */Code Cache"]
+
+[[rule]]
+id = "chrome-history"
+name = "Google Chrome history"
+group = "privacy"
+safety = "careful"
+apps = ["Google Chrome", "chrome"]
+what = "The list of pages you visited and files you downloaded."
+after = "The address bar forgets your sites. Synced history can come back from your account."
+mac = ["~/Library/Application Support/Google/Chrome/Default/History", "~/Library/Application Support/Google/Chrome/Profile */History"]
+windows = ["{local}/Google/Chrome/User Data/Default/History", "{local}/Google/Chrome/User Data/Profile */History"]
+linux = ["~/.config/google-chrome/Default/History", "~/.config/google-chrome/Profile */History"]
+
+[[rule]]
+id = "chrome-cookies"
+name = "Google Chrome cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Google Chrome", "chrome"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/Google/Chrome/Default/Cookies", "~/Library/Application Support/Google/Chrome/Profile */Cookies"]
+windows = ["{local}/Google/Chrome/User Data/Default/Network/Cookies", "{local}/Google/Chrome/User Data/Profile */Network/Cookies"]
+linux = ["~/.config/google-chrome/Default/Cookies", "~/.config/google-chrome/Profile */Cookies"]
+
+[[rule]]
+id = "edge-cache"
+name = "Microsoft Edge cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Microsoft Edge", "msedge"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/Microsoft Edge/Default/Cache", "~/Library/Caches/Microsoft Edge/Default/Code Cache", "~/Library/Caches/Microsoft Edge/Profile */Cache", "~/Library/Caches/Microsoft Edge/Profile */Code Cache", "~/Library/Application Support/Microsoft Edge/Default/GPUCache", "~/Library/Application Support/Microsoft Edge/Profile */GPUCache"]
+windows = ["{local}/Microsoft/Edge/User Data/Default/Cache", "{local}/Microsoft/Edge/User Data/Default/Code Cache", "{local}/Microsoft/Edge/User Data/Default/GPUCache", "{local}/Microsoft/Edge/User Data/Profile */Cache", "{local}/Microsoft/Edge/User Data/Profile */Code Cache", "{local}/Microsoft/Edge/User Data/Profile */GPUCache"]
+linux = ["~/.cache/microsoft-edge/Default/Cache", "~/.cache/microsoft-edge/Default/Code Cache", "~/.cache/microsoft-edge/Profile */Cache", "~/.cache/microsoft-edge/Profile */Code Cache"]
+
+[[rule]]
+id = "edge-history"
+name = "Microsoft Edge history"
+group = "privacy"
+safety = "careful"
+apps = ["Microsoft Edge", "msedge"]
+what = "The list of pages you visited and files you downloaded."
+after = "The address bar forgets your sites. Synced history can come back from your account."
+mac = ["~/Library/Application Support/Microsoft Edge/Default/History", "~/Library/Application Support/Microsoft Edge/Profile */History"]
+windows = ["{local}/Microsoft/Edge/User Data/Default/History", "{local}/Microsoft/Edge/User Data/Profile */History"]
+linux = ["~/.config/microsoft-edge/Default/History", "~/.config/microsoft-edge/Profile */History"]
+
+[[rule]]
+id = "edge-cookies"
+name = "Microsoft Edge cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Microsoft Edge", "msedge"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/Microsoft Edge/Default/Cookies", "~/Library/Application Support/Microsoft Edge/Profile */Cookies"]
+windows = ["{local}/Microsoft/Edge/User Data/Default/Network/Cookies", "{local}/Microsoft/Edge/User Data/Profile */Network/Cookies"]
+linux = ["~/.config/microsoft-edge/Default/Cookies", "~/.config/microsoft-edge/Profile */Cookies"]
+
+[[rule]]
+id = "brave-cache"
+name = "Brave cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Brave Browser", "brave"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/BraveSoftware/Brave-Browser/Default/Cache", "~/Library/Caches/BraveSoftware/Brave-Browser/Default/Code Cache", "~/Library/Caches/BraveSoftware/Brave-Browser/Profile */Cache", "~/Library/Caches/BraveSoftware/Brave-Browser/Profile */Code Cache", "~/Library/Application Support/BraveSoftware/Brave-Browser/Default/GPUCache", "~/Library/Application Support/BraveSoftware/Brave-Browser/Profile */GPUCache"]
+windows = ["{local}/BraveSoftware/Brave-Browser/User Data/Default/Cache", "{local}/BraveSoftware/Brave-Browser/User Data/Default/Code Cache", "{local}/BraveSoftware/Brave-Browser/User Data/Default/GPUCache", "{local}/BraveSoftware/Brave-Browser/User Data/Profile */Cache", "{local}/BraveSoftware/Brave-Browser/User Data/Profile */Code Cache", "{local}/BraveSoftware/Brave-Browser/User Data/Profile */GPUCache"]
+linux = ["~/.cache/BraveSoftware/Brave-Browser/Default/Cache", "~/.cache/BraveSoftware/Brave-Browser/Default/Code Cache", "~/.cache/BraveSoftware/Brave-Browser/Profile */Cache", "~/.cache/BraveSoftware/Brave-Browser/Profile */Code Cache"]
+
+[[rule]]
+id = "brave-history"
+name = "Brave history"
+group = "privacy"
+safety = "careful"
+apps = ["Brave Browser", "brave"]
+what = "The list of pages you visited and files you downloaded."
+after = "The address bar forgets your sites. Synced history can come back from your account."
+mac = ["~/Library/Application Support/BraveSoftware/Brave-Browser/Default/History", "~/Library/Application Support/BraveSoftware/Brave-Browser/Profile */History"]
+windows = ["{local}/BraveSoftware/Brave-Browser/User Data/Default/History", "{local}/BraveSoftware/Brave-Browser/User Data/Profile */History"]
+linux = ["~/.config/BraveSoftware/Brave-Browser/Default/History", "~/.config/BraveSoftware/Brave-Browser/Profile */History"]
+
+[[rule]]
+id = "brave-cookies"
+name = "Brave cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Brave Browser", "brave"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies", "~/Library/Application Support/BraveSoftware/Brave-Browser/Profile */Cookies"]
+windows = ["{local}/BraveSoftware/Brave-Browser/User Data/Default/Network/Cookies", "{local}/BraveSoftware/Brave-Browser/User Data/Profile */Network/Cookies"]
+linux = ["~/.config/BraveSoftware/Brave-Browser/Default/Cookies", "~/.config/BraveSoftware/Brave-Browser/Profile */Cookies"]
+
+[[rule]]
+id = "vivaldi-cache"
+name = "Vivaldi cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Vivaldi", "vivaldi"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/Vivaldi/Default/Cache", "~/Library/Caches/Vivaldi/Default/Code Cache", "~/Library/Caches/Vivaldi/Profile */Cache", "~/Library/Caches/Vivaldi/Profile */Code Cache", "~/Library/Application Support/Vivaldi/Default/GPUCache", "~/Library/Application Support/Vivaldi/Profile */GPUCache"]
+windows = ["{local}/Vivaldi/User Data/Default/Cache", "{local}/Vivaldi/User Data/Default/Code Cache", "{local}/Vivaldi/User Data/Default/GPUCache", "{local}/Vivaldi/User Data/Profile */Cache", "{local}/Vivaldi/User Data/Profile */Code Cache", "{local}/Vivaldi/User Data/Profile */GPUCache"]
+linux = ["~/.cache/vivaldi/Default/Cache", "~/.cache/vivaldi/Default/Code Cache", "~/.cache/vivaldi/Profile */Cache", "~/.cache/vivaldi/Profile */Code Cache"]
+
+[[rule]]
+id = "vivaldi-history"
+name = "Vivaldi history"
+group = "privacy"
+safety = "careful"
+apps = ["Vivaldi", "vivaldi"]
+what = "The list of pages you visited and files you downloaded."
+after = "The address bar forgets your sites. Synced history can come back from your account."
+mac = ["~/Library/Application Support/Vivaldi/Default/History", "~/Library/Application Support/Vivaldi/Profile */History"]
+windows = ["{local}/Vivaldi/User Data/Default/History", "{local}/Vivaldi/User Data/Profile */History"]
+linux = ["~/.config/vivaldi/Default/History", "~/.config/vivaldi/Profile */History"]
+
+[[rule]]
+id = "vivaldi-cookies"
+name = "Vivaldi cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Vivaldi", "vivaldi"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/Vivaldi/Default/Cookies", "~/Library/Application Support/Vivaldi/Profile */Cookies"]
+windows = ["{local}/Vivaldi/User Data/Default/Network/Cookies", "{local}/Vivaldi/User Data/Profile */Network/Cookies"]
+linux = ["~/.config/vivaldi/Default/Cookies", "~/.config/vivaldi/Profile */Cookies"]
+
+[[rule]]
+id = "arc-cache"
+name = "Arc cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Arc"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/Arc/User Data/Default/Cache", "~/Library/Caches/Arc/User Data/Default/Code Cache", "~/Library/Caches/Arc/User Data/Profile */Cache", "~/Library/Caches/Arc/User Data/Profile */Code Cache", "~/Library/Application Support/Arc/User Data/Default/GPUCache", "~/Library/Application Support/Arc/User Data/Profile */GPUCache"]
+
+[[rule]]
+id = "arc-history"
+name = "Arc history"
+group = "privacy"
+safety = "careful"
+apps = ["Arc"]
+what = "The list of pages you visited and files you downloaded."
+after = "The address bar forgets your sites. Synced history can come back from your account."
+mac = ["~/Library/Application Support/Arc/User Data/Default/History", "~/Library/Application Support/Arc/User Data/Profile */History"]
+
+[[rule]]
+id = "arc-cookies"
+name = "Arc cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Arc"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/Arc/User Data/Default/Cookies", "~/Library/Application Support/Arc/User Data/Profile */Cookies"]
+
+[[rule]]
+id = "firefox-cache"
+name = "Firefox cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Firefox", "firefox"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. You stay signed in."
+mac = ["~/Library/Caches/Firefox/Profiles/*/cache2", "~/Library/Caches/Firefox/Profiles/*/startupCache"]
+windows = ["{local}/Mozilla/Firefox/Profiles/*/cache2", "{local}/Mozilla/Firefox/Profiles/*/startupCache"]
+linux = ["~/.cache/mozilla/firefox/*/cache2"]
+
+[[rule]]
+id = "firefox-cookies"
+name = "Firefox cookies"
+group = "privacy"
+safety = "careful"
+apps = ["Firefox", "firefox"]
+what = "Small files that keep you signed in and remember your baskets."
+after = "You are signed out of almost every website, so have your passwords ready."
+mac = ["~/Library/Application Support/Firefox/Profiles/*/cookies.sqlite"]
+windows = ["{roaming}/Mozilla/Firefox/Profiles/*/cookies.sqlite"]
+linux = ["~/.mozilla/firefox/*/cookies.sqlite"]
+
+[[rule]]
+id = "safari-cache"
+name = "Safari cache"
+group = "browsers"
+safety = "safe"
+easy = true
+apps = ["Safari"]
+what = "Copies of pictures and pages from sites you visited."
+after = "Sites load a little slower once. Needs Full Disk Access."
+mac = ["~/Library/Containers/com.apple.Safari/Data/Library/Caches/*"]
