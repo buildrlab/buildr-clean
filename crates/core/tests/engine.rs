@@ -729,18 +729,18 @@ fn only_worktrees_with_nothing_to_lose_can_go() {
     }
     git(&app, &["worktree", "lock", tree("locked").to_str().unwrap()]);
     // Everything but one was last used long ago.
-    fn age_all(h: &Home, dir: &Path) {
+    fn age_all(dir: &Path) {
         for e in fs::read_dir(dir).unwrap().flatten() {
             if e.path().is_dir() {
-                age_all(h, &e.path());
+                age_all(&e.path());
             } else if let Ok(f) = fs::OpenOptions::new().write(true).open(e.path()) {
                 f.set_modified(SystemTime::now() - Duration::from_secs(9 * 86400)).unwrap();
             }
         }
     }
     for name in ["clean", "changed", "new-file", "commit", "detached", "locked"] {
-        age_all(&h, &tree(name));
-        age_all(&h, &app.join(".git/worktrees").join(name));
+        age_all(&tree(name));
+        age_all(&app.join(".git/worktrees").join(name));
     }
     let found = worktrees::list(&h.env, None, &Progress::default()).unwrap();
     let why: HashMap<String, Option<String>> = found.iter().map(|w| (w.path.file_name().unwrap().to_string_lossy().to_string(), w.keep.clone())).collect();
