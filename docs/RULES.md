@@ -29,6 +29,7 @@ linux = ["~/.config/Example/Cache"]
 | `min_age_days` | Skip anything that changed more recently |
 | `exclude` | Matches to leave alone |
 | `keep_linked` | Links to the version in use. Nothing is offered if none exist |
+| `manager` | The package manager whose shared folder this is, such as `npm`. It is then listed under Code and packages |
 | `tip` | One extra line of advice |
 
 ## Paths

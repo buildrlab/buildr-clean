@@ -11,11 +11,14 @@ pub mod env;
 pub mod finder;
 pub mod guard;
 pub mod measure;
+pub mod programs;
 pub mod remove;
 pub mod rules;
 pub mod schedule;
 pub mod settings;
 pub mod startup;
+pub mod updates;
+pub mod worktrees;
 
 pub use env::{Env, Os};
 

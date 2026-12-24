@@ -3,7 +3,7 @@
 use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{How, Report};
 use buildr_clean_core::rules::{Pick, Safety};
-use buildr_clean_core::{advice, ai, api, finder, remove, rules, Env};
+use buildr_clean_core::{advice, ai, api, finder, remove, rules, updates, worktrees, Env};
 use clap::{Args, Parser, Subcommand};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -68,6 +68,15 @@ enum Command {
     },
     /// List rebuildable folders in code projects, such as node_modules
     Projects { folder: Option<PathBuf> },
+    /// List git worktrees, such as those left by coding agents, or remove the ones you name
+    Worktrees {
+        /// Worktrees to remove. One with unsaved work is always refused
+        paths: Vec<PathBuf>,
+        #[command(flatten)]
+        remove: Remove,
+    },
+    /// Show apps with a newer version in Homebrew, Chocolatey, winget or npm. Goes online
+    Updates,
     /// Show past cleanups and what can still be put back
     History,
     /// Put back everything from one cleanup
@@ -212,6 +221,32 @@ fn run(cli: Cli) -> Result<(), String> {
                 return json(&|| serde_json::to_value(&rows));
             }
             rows.iter().for_each(|r| println!("{:>9}  {}  ({})", size(r.bytes), r.path.display(), r.rebuild));
+        }
+        Command::Worktrees { paths, remove } if paths.is_empty() => {
+            let _ = remove;
+            let trees = worktrees::list(&env, None, &progress)?;
+            if cli.json {
+                return json(&|| serde_json::to_value(&trees));
+            }
+            for t in &trees {
+                println!("{:>9}  {}\n           {}", size(t.bytes), t.path.display(), t.keep.as_deref().unwrap_or("Everything in it is saved elsewhere"));
+            }
+        }
+        Command::Worktrees { paths, remove } => {
+            let paths: Vec<PathBuf> = paths.iter().map(|p| std::path::absolute(p).map_err(|e| e.to_string())).collect::<Result<_, _>>()?;
+            return report(worktrees::clean(&env, &paths, how(&remove), !remove.yes));
+        }
+        Command::Updates => {
+            let managers = updates::list(&env, &progress);
+            if cli.json {
+                return json(&|| serde_json::to_value(&managers));
+            }
+            for m in &managers {
+                println!("{}: {}", m.name, m.problem.clone().unwrap_or(if m.updates.is_empty() { "up to date".into() } else { m.all.into() }));
+                for u in &m.updates {
+                    println!("  {}  {} -> {}{}", u.name, u.from, u.to, if u.pinned { "  (pinned)" } else { "" });
+                }
+            }
         }
         Command::History => {
             let (runs, held) = (remove::history(&env), remove::held(&env));

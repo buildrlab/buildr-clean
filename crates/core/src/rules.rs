@@ -8,14 +8,15 @@ use crate::{guard, Env, Os, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-const BUILT_IN: [&str; 5] = [
+const BUILT_IN: [&str; 6] = [
     include_str!("../rules/system.toml"),
     include_str!("../rules/browsers.toml"),
     include_str!("../rules/apps.toml"),
     include_str!("../rules/ai.toml"),
     include_str!("../rules/developer.toml"),
+    include_str!("../rules/languages.toml"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,8 +44,12 @@ pub struct Rule {
     pub after: String,
     #[serde(default)]
     pub tip: Option<String>,
+    /// `trash` or `maven`, which need code of their own.
     #[serde(default)]
     pub kind: Option<String>,
+    /// The package manager whose shared folder this is, such as "npm".
+    #[serde(default)]
+    pub manager: Option<String>,
     /// Programs that must be closed first.
     #[serde(default)]
     pub apps: Vec<String>,
@@ -168,6 +173,12 @@ pub fn scan(env: &Env, progress: &Progress, only: Option<&HashSet<String>>) -> V
     found
 }
 
+/// The shared folder of every package manager on this computer.
+pub fn packages(env: &Env, progress: &Progress) -> Vec<Found> {
+    let ids = load(env).0.into_iter().filter(|r| r.manager.is_some()).map(|r| r.id).collect();
+    scan(env, progress, Some(&ids))
+}
+
 fn items(env: &Env, rule: &Rule, settings: &Settings, progress: &Progress) -> Vec<Item> {
     let mut paths: Vec<PathBuf> = rule.patterns(env.os).iter().flat_map(|p| env.expand(p)).collect();
     paths.sort();
@@ -182,6 +193,9 @@ fn items(env: &Env, rule: &Rule, settings: &Settings, progress: &Progress) -> Ve
         !nested
     });
     paths.retain(|p| !rule.exclude.iter().any(|x| env.matches(x, p)) && !settings.excludes(p) && guard::check(env, p).is_ok());
+    if rule.kind.as_deref() == Some("maven") {
+        paths = paths.into_iter().flat_map(|p| maven_downloads(&p).unwrap_or_else(|| vec![p])).collect();
+    }
     if !rule.keep_linked.is_empty() {
         paths = unused_versions(env, rule, paths);
     }
@@ -196,6 +210,35 @@ fn items(env: &Env, rule: &Rule, settings: &Settings, progress: &Progress) -> Ve
         .collect();
     items.sort_by_key(|i| std::cmp::Reverse(i.bytes));
     items
+}
+
+/// Maven's folder mixes libraries it downloaded with ones built on this computer, and those may
+/// exist nowhere else. Next to each library Maven notes where it came from, and a local build has
+/// no source there. Returns None when all of `dir` was downloaded, otherwise the parts that were.
+fn maven_downloads(dir: &Path) -> Option<Vec<PathBuf>> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Some(vec![]) };
+    let (mut folders, mut files) = (vec![], vec![]);
+    for e in entries.flatten() {
+        match e.file_type() {
+            Ok(t) if t.is_dir() => folders.push(e.path()),
+            Ok(t) if t.is_file() => files.push(e.file_name().to_string_lossy().to_string()),
+            _ => return Some(vec![]),
+        }
+    }
+    let library = |f: &&String| [".jar", ".pom", ".war", ".ear", ".aar", ".zip", ".gz", ".klib", ".module"].iter().any(|e| f.ends_with(e));
+    let sources = std::fs::read_to_string(dir.join("_remote.repositories")).unwrap_or_default();
+    let downloaded = |f: &String| {
+        let mut from = sources.lines().filter_map(|l| l.strip_prefix(f.as_str())?.strip_prefix('>')).peekable();
+        from.peek().is_some() && from.all(|source| !source.starts_with('='))
+    };
+    if files.iter().any(|f| f == "maven-metadata-local.xml") || !files.iter().filter(library).all(downloaded) {
+        return Some(vec![]);
+    }
+    let parts: Vec<_> = folders.into_iter().map(|f| (maven_downloads(&f), f)).collect();
+    if parts.iter().all(|(p, _)| p.is_none()) {
+        return None;
+    }
+    Some(parts.into_iter().flat_map(|(p, f)| p.unwrap_or_else(|| vec![f])).collect())
 }
 
 /// Versions no launcher points to. If we cannot tell which one is in use, nothing is offered.

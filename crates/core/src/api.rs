@@ -4,7 +4,7 @@ use crate::measure::Progress;
 use crate::remove::How;
 use crate::rules::Pick;
 use crate::settings::Settings;
-use crate::{advice, ai, apps, finder, guard, remove, rules, schedule, startup, Env, Os, Result};
+use crate::{advice, ai, apps, finder, guard, remove, rules, schedule, startup, updates, worktrees, Env, Os, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -110,6 +110,10 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "apps" => started(env, &|env, p| out(apps::list(env, p))),
         "orphans" => started(env, &|env, p| out(apps::orphans(env, p))),
         "clean_orphans" => out(apps::clean_orphans(env, &read::<Vec<String>>(&args, "ids")?, o.how, o.dry_run)),
+        "worktrees" => started(env, &|env, p| out(worktrees::list(env, o.root.clone(), p)?)),
+        "clean_worktrees" => out(worktrees::clean(env, &read::<Vec<PathBuf>>(&args, "paths")?, o.how, o.dry_run)),
+        "packages" => started(env, &|env, p| out(rules::packages(env, p))),
+        "updates" => started(env, &|env, p| out(updates::list(env, p))),
         "plan" => out(advice::plan(&read::<Vec<advice::Candidate>>(&args, "found")?, read(&args, "goal")?)),
         "uninstall" => out(apps::uninstall(env, &read::<String>(&args, "id")?, read(&args, "leftovers").unwrap_or(false), o.dry_run)?),
         "startup" => out(startup::list(env)),

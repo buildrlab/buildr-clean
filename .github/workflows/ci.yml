@@ -28,6 +28,7 @@ jobs:
       # A preview on a real computer, to prove the scanner works outside a test folder.
       - run: cargo run -q -p buildr-clean-cli -- scan
       - run: cargo run -q -p buildr-clean-cli -- clean
+      - run: cargo run -q -p buildr-clean-cli -- updates
 
   screens:
     name: Screens
@@ -67,6 +68,39 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: npx tauri build ${{ matrix.args }}
+      # Install it as a person would, open it, and check that the window really ran a scan:
+      # advanced mode scans when it opens, and a finished scan writes sizes.json.
+      - name: Open the installed app
+        shell: bash
+        env:
+          BUILDR_CLEAN_DATA: ${{ runner.temp }}/buildr-clean-data
+        run: |
+          mkdir -p "$BUILDR_CLEAN_DATA" shots
+          echo '{"mode":"advanced"}' > "$BUILDR_CLEAN_DATA/settings.json"
+          if [ "$RUNNER_OS" = macOS ]; then
+            hdiutil attach ${{ matrix.path }} -mountpoint /tmp/dmg -nobrowse -quiet
+            cp -R /tmp/dmg/buildr-clean.app /Applications/
+            codesign --verify --deep --strict /Applications/buildr-clean.app
+            app=$(ls /Applications/buildr-clean.app/Contents/MacOS/*)
+          else
+            ./${{ matrix.path }} //S
+            app=$(ls "$LOCALAPPDATA"/buildr-clean/*.exe | grep -vi uninst)
+          fi
+          "$app" & pid=$!
+          for _ in $(seq 60); do [ -f "$BUILDR_CLEAN_DATA/sizes.json" ] && break; sleep 2; done
+          sleep 5
+          if [ "$RUNNER_OS" = macOS ]; then screencapture -x shots/app.png || true; else
+            powershell -Command "Add-Type -A System.Windows.Forms,System.Drawing; \$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; \$i=New-Object Drawing.Bitmap \$b.Width,\$b.Height; [Drawing.Graphics]::FromImage(\$i).CopyFromScreen(\$b.Location,[Drawing.Point]::Empty,\$b.Size); \$i.Save('shots/app.png')" || true
+          fi
+          kill -0 $pid
+          test -f "$BUILDR_CLEAN_DATA/sizes.json"
+          kill $pid
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-${{ runner.os }}
+          path: shots
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: buildr-clean-${{ runner.os }}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { type Artifact, call, type Report } from "../api";
+import { type Artifact, call, type Found, type Report } from "../api";
 import { ago, count, size, sum } from "../format";
-import { Empty, FileCell, Footer, Head, Picker, Problem, Tick, useJob, useMore, useShared, Working } from "../ui";
+import { Empty, FileCell, Footer, Head, Picker, Problem, SafetyTag, Tick, useJob, useMore, useShared, Where, Working } from "../ui";
 import { useFolder } from "./Files";
 
 export function ProjectsPage() {
@@ -10,6 +10,8 @@ export function ProjectsPage() {
   const { root, control } = useFolder();
   const [age, setAge] = useState(0);
   const [ticks, setTicks] = useState<Set<string>>(new Set());
+  const shared = useJob<Found[]>("packages");
+  useEffect(() => { shared.run(); }, []);
   const run = () => { setTicks(new Set()); job.run({ root }); };
   useEffect(() => { run(); }, [root]);
   const rows = useMemo(() => (job.data ?? []).filter((r) => !age || r.touched < Date.now() / 1000 - age * 86400), [job.data, age]);
@@ -19,7 +21,23 @@ export function ProjectsPage() {
 
   return (
     <>
-      <Head title="Code projects">Folders a build or install can make again, such as node_modules and target. Your source code is never listed here.</Head>
+      <Head title="Code and packages">Libraries and build results that your tools can download or make again. Your source code is never listed here.</Head>
+      <section>
+        <h2>Shared by all your projects<small>{shared.data && size(sum(shared.data, (f) => f.bytes))}</small></h2>
+        {shared.error && <Problem>{shared.error}</Problem>}
+        {shared.busy ? <Working label="Measuring package folders" progress={shared.progress} stop={shared.stop} /> : shared.data && (shared.data.length ? (
+          <ul className="panel lines">
+            {shared.data.map((f) => (
+              <li key={f.id}>
+                <details><summary><b>{f.manager}</b><small>{f.name}</small></summary><p className="dim">{f.what} {f.after} {f.tip}</p><ul className="paths">{f.items.slice(0, 20).map((i) => <li key={i.path}><Where path={i.path} /><span>{size(i.bytes)}</span></li>)}</ul></details>
+                <SafetyTag safety={f.safety} /><b>{size(f.bytes)}</b>
+                <button disabled={!!f.open_app} title={f.open_app ? `Close ${f.open_app} first` : undefined} onClick={() => remove({ what: f.name, bytes: f.bytes, mixed: f.safety === "safe", warn: f.safety === "careful" ? [f.after] : [], run: (how) => call<Report>("clean", { how, title: f.name, picks: [{ id: f.id }] }), done: () => shared.run() })}>Clear</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="dim">No package manager has left anything here.</p>)}
+      </section>
+      <h2>Inside each project</h2>
       <div className="filters">
         {control}
         <Picker label="Project untouched for" value={age} set={setAge} options={[[0, "Any time"], [30, "1 month"], [90, "3 months"], [365, "1 year"]]} />
