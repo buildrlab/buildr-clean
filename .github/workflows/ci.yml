@@ -1,0 +1,74 @@
+name: CI
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      # A preview on a real computer, to prove the scanner works outside a test folder.
+      - run: cargo run -q -p buildr-clean-cli -- scan
+      - run: cargo run -q -p buildr-clean-cli -- clean
+
+  screens:
+    name: Screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: cargo build -p buildr-clean-cli
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  app:
+    name: App (${{ matrix.os }})
+    needs: [engine, screens]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, args: "--target universal-apple-darwin --bundles dmg", path: "target/universal-apple-darwin/release/bundle/dmg/*.dmg" }
+          - { os: windows-latest, args: "--bundles nsis", path: "target/release/bundle/nsis/*.exe" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: rustup toolchain install stable --profile minimal
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npx tauri build ${{ matrix.args }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: buildr-clean-${{ runner.os }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14

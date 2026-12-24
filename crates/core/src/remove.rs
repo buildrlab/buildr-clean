@@ -436,7 +436,8 @@ pub fn disks(home: &Path) -> Vec<Disk> {
     let main = list.iter().filter(|d| home.starts_with(d.mount_point())).max_by_key(|d| d.mount_point().as_os_str().len()).map(|d| d.mount_point().to_path_buf());
     let mut out: Vec<Disk> = list
         .iter()
-        .filter(|d| d.total_space() > 1 << 30)
+        // Tiny disk images, and network drives that claim to be endless, are not useful here.
+        .filter(|d| (1 << 30..1 << 50).contains(&d.total_space()))
         // macOS lists the same storage several times under /System/Volumes.
         .filter(|d| Some(d.mount_point()) == main.as_deref() || !(d.mount_point().starts_with("/System") || d.mount_point().starts_with("/private")))
         .map(|d| Disk {

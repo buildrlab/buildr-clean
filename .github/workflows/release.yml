@@ -1,0 +1,63 @@
+# Push a tag such as v0.1.0 to build the installers and put them in a draft release.
+# Signing is used when these secrets exist, and skipped when they do not:
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, args: "--target universal-apple-darwin" }
+          - { os: windows-latest, args: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: rustup toolchain install stable --profile minimal
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: npm ci
+      # An empty certificate variable makes the build fail, so pass on only the ones that exist.
+      - if: runner.os == 'macOS'
+        env:
+          S_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          S_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          S_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          S_APPLE_ID: ${{ secrets.APPLE_ID }}
+          S_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          S_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            secret="S_$name"
+            if [ -n "${!secret}" ]; then
+              printf '%s<<END_OF_SECRET\n%s\nEND_OF_SECRET\n' "$name" "${!secret}" >> "$GITHUB_ENV"
+            fi
+          done
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: buildr-clean ${{ github.ref_name }}
+          releaseDraft: true
+          args: ${{ matrix.args }}
+      - name: Add the command line tool
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cargo build --release -p buildr-clean-cli
+          if [ "$RUNNER_OS" = macOS ]; then
+            tar -czf buildr-clean-cli-mac-arm64.tar.gz -C target/release buildr-clean
+            gh release upload "$GITHUB_REF_NAME" buildr-clean-cli-mac-arm64.tar.gz --clobber
+          else
+            cp target/release/buildr-clean.exe buildr-clean-cli-windows.exe
+            gh release upload "$GITHUB_REF_NAME" buildr-clean-cli-windows.exe --clobber
+          fi

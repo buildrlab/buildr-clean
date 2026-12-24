@@ -106,7 +106,7 @@ impl Env {
                 let default = self.local().join("Temp");
                 Some(self.var_path("TEMP").filter(|p| p.ends_with("Temp") && p.starts_with(&self.home)).unwrap_or(default))
             }
-            Os::Linux => Some("/tmp".into()),
+            Os::Linux => Some(self.var_path("TMPDIR").filter(|p| p.ends_with("tmp")).unwrap_or_else(|| "/tmp".into())),
         }
     }
 

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the window may ask the system for: our own commands and a folder picker.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open"]
+}
