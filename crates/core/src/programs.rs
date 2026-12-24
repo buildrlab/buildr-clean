@@ -33,6 +33,19 @@ pub fn git(env: &Env) -> Option<PathBuf> {
     }
 }
 
+/// Asks git a question about `dir`. Read only, and without running the hooks or the file watcher
+/// that the project's own settings ask for.
+pub fn ask_git(git: &Path, dir: &Path, args: &[&str], progress: &Progress) -> Result<String> {
+    let mut c = quiet(git);
+    c.arg("-C").arg(dir).args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]).args(args);
+    c.env("GIT_OPTIONAL_LOCKS", "0").env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C");
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"] {
+        c.env_remove(name);
+    }
+    let out = run(c, progress, Duration::from_secs(60))?;
+    out.ok.then_some(out.text).ok_or_else(|| "Git could not check it".into())
+}
+
 /// A command with no window and no way to stop and ask a question.
 pub fn quiet(program: &Path) -> Command {
     let mut c = Command::new(program);

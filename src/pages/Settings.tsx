@@ -11,6 +11,11 @@ export function SettingsPage() {
     try { await call("schedule", { every }); toast(every === "never" ? "Regular cleaning is off" : `Safe items will be cleared every ${every}`); } catch (e) { setError((e as Error).message); }
     refresh();
   };
+  const warn = async (gb: number) => {
+    setError("");
+    try { await call("warn_below", { gb }); toast(gb ? `You will get a message below ${gb} GB` : "Warnings are off"); } catch (e) { setError((e as Error).message); }
+    refresh();
+  };
   const choice = (value: Settings["removal"], title: string, text: string) => (
     <label className="radio"><input type="radio" name="removal" checked={s.removal === value} onChange={() => save({ removal: value })} /><span><b>{title}</b><small>{text}</small></span></label>
   );
@@ -20,6 +25,9 @@ export function SettingsPage() {
       {error && <Problem>{error}</Problem>}
       <section className="panel pad form">
         <Picker label="Appearance" value={s.theme} set={(theme) => save({ theme })} options={[["system", "Same as my computer"], ["light", "Light"], ["dark", "Dark"]]} />
+        {start.os !== "linux" && (
+          <div><Picker label="Warn me when free space drops below" value={s.warn_below_gb} set={warn} options={[[0, "Never"], [10, "10 GB"], [25, "25 GB"], [50, "50 GB"], [100, "100 GB"]]} /><small>Looks once a day, even when buildr-clean is closed. Also warns when your disk could be full within two weeks.</small></div>
+        )}
         {start.os !== "linux" && (
           <div><Picker label="Clean by itself" value={start.schedule} set={schedule} options={[["never", "Never"], ["week", "Every week"], ["month", "Every month"]]} /><small>Clears only the safe items from easy mode, at midday if your computer is on.</small></div>
         )}

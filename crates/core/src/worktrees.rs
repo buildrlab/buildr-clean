@@ -15,7 +15,6 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Worktree {
@@ -174,17 +173,7 @@ fn reason_to_keep(tree: &mut Worktree, admin: &Path, git: Option<&Path>, progres
         return Err("It has submodules, which need a check by hand".into());
     }
     let git = git.ok_or("Git is not installed, so its work cannot be checked")?;
-    let ask = |args: &[&str]| -> Result<String> {
-        let mut c = programs::quiet(git);
-        // Read only, and without running anything the project's own settings ask for.
-        c.arg("-C").arg(&tree.path).args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]).args(args);
-        c.env("GIT_OPTIONAL_LOCKS", "0").env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C");
-        for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"] {
-            c.env_remove(name);
-        }
-        let out = programs::run(c, progress, Duration::from_secs(60))?;
-        out.ok.then_some(out.text).ok_or_else(|| "Git could not check it".into())
-    };
+    let ask = |args: &[&str]| programs::ask_git(git, &tree.path, args, progress);
     let status = ask(&["status", "--porcelain", "--untracked-files=normal", "--ignored"])?;
     let (ignored, changed): (Vec<&str>, Vec<&str>) = status.lines().partition(|l| l.starts_with("!! "));
     if !changed.is_empty() {

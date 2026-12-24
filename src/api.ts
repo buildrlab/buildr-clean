@@ -31,11 +31,12 @@ export interface Worktree {
   keep: string | null;
   ignored: string[];
 }
+export interface GitHistory { path: string; bytes: number; loose: number; command: string | null }
 export interface Update { name: string; from: string; to: string; pinned: boolean; command: string | null }
 export interface Manager { name: string; updates: Update[]; all: string; note: string | null; problem: string | null }
 export interface Orphan { id: string; bytes: number; newest: number; paths: string[] }
 export interface Settings {
-  mode: "easy" | "advanced"; theme: "system" | "light" | "dark"; hold_days: number;
+  mode: "easy" | "advanced"; theme: "system" | "light" | "dark"; hold_days: number; warn_below_gb: number;
   removal: "auto" | "hold" | "delete"; exclusions: string[]; welcomed: boolean;
 }
 export interface Start {

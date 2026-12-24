@@ -4,7 +4,7 @@ use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{self, How, Target};
 use buildr_clean_core::rules::{self, Pick, Safety};
 use buildr_clean_core::settings::Settings;
-use buildr_clean_core::{advice, ai, api, apps, finder, guard, updates, worktrees, Env, Os};
+use buildr_clean_core::{advice, ai, api, apps, finder, guard, histories, space, updates, worktrees, Env, Os};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -780,4 +780,44 @@ fn package_managers_are_understood() {
     let npm = r#"{"@anthropic-ai/claude-code":{"current":"2.1.0","wanted":"2.1.0","latest":"2.2.0"},"same":{"current":"v1.28.1","latest":"1.28.1"}}"#;
     assert_eq!(line(&updates::read_npm(npm).unwrap()), ["@anthropic-ai/claude-code 2.1.0>2.2.0 npm install -g @anthropic-ai/claude-code@latest"]);
     assert!(updates::read_npm("").unwrap().is_empty());
+}
+
+#[test]
+fn it_says_when_the_disk_will_be_full() {
+    let points = |days: &[u64], per_day: i64| -> Vec<space::Point> {
+        days.iter().map(|d| space::Point { time: 2_000_000_000 + d * 86400, free: (100_000_000_000 - per_day * *d as i64) as u64 }).collect()
+    };
+    let gb = 1_000_000_000;
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], 5 * gb)), Some(10));
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], 0)), None, "steady");
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], -gb)), None, "getting emptier");
+    assert_eq!(space::days_left(&points(&[0, 1, 2, 3, 4], 5 * gb)), None, "too early to tell");
+    assert_eq!(space::days_left(&points(&[0, 10], 5 * gb)), None, "too few");
+    assert_eq!(space::days_left(&[]), None);
+}
+
+#[test]
+fn space_warnings_are_opt_in_and_rare() {
+    let h = home();
+    assert!(space::warning(&h.env, 0, None).is_none(), "off until asked for");
+    Settings { warn_below_gb: 25, ..Default::default() }.save(&h.env).unwrap();
+    assert!(space::warning(&h.env, 30_000_000_000, None).is_none());
+    assert!(space::warning(&h.env, 8_000_000_000, None).unwrap().0.contains("8.0 GB"));
+    assert!(space::warning(&h.env, 7_000_000_000, None).is_none(), "said already");
+}
+
+#[test]
+fn loose_git_history_is_found_and_left_alone() {
+    let mut h = home();
+    h.env.vars.insert("PATH".into(), std::env::var("PATH").unwrap());
+    let app = h.path("code/my app");
+    // Random enough that git cannot squeeze it.
+    let noise: Vec<u8> = (0..300_000u64).map(|i| (i.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 29) as u8 ^ ((i * i) >> 7) as u8).collect();
+    h.write("code/my app/noise.bin", &noise);
+    git(&app, &["init", "-q"]);
+    git(&app, &["add", "."]);
+    let found = histories::list(&h.env, None, 1000, &Progress::default()).unwrap();
+    assert_eq!(found.len(), 1);
+    assert!(found[0].loose > 1000 && found[0].command.as_deref().unwrap().ends_with("my app\" gc"));
+    assert!(histories::list(&h.env, None, 1 << 30, &Progress::default()).unwrap().is_empty());
 }

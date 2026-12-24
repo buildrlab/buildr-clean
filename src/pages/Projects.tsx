@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { type Artifact, call, type Found, type Report } from "../api";
+import { type Artifact, call, type Found, type GitHistory, type Report } from "../api";
 import { ago, count, size, sum } from "../format";
-import { Empty, FileCell, Footer, Head, Picker, Problem, SafetyTag, Tick, useJob, useMore, useShared, Where, Working } from "../ui";
+import { Command, Empty, FileCell, Footer, Head, Picker, Problem, SafetyTag, Tick, useJob, useMore, useShared, Where, Working } from "../ui";
 import { useFolder } from "./Files";
 
 export function ProjectsPage() {
@@ -12,7 +12,8 @@ export function ProjectsPage() {
   const [ticks, setTicks] = useState<Set<string>>(new Set());
   const shared = useJob<Found[]>("packages");
   useEffect(() => { shared.run(); }, []);
-  const run = () => { setTicks(new Set()); job.run({ root }); };
+  const git = useJob<GitHistory[]>("histories");
+  const run = () => { setTicks(new Set()); job.run({ root }); git.run({ root }); };
   useEffect(() => { run(); }, [root]);
   const rows = useMemo(() => (job.data ?? []).filter((r) => !age || r.touched < Date.now() / 1000 - age * 86400), [job.data, age]);
   const { n, more } = useMore(rows.length);
@@ -63,6 +64,15 @@ export function ProjectsPage() {
           </Footer>
         </>
       ) : <Empty title="No project folders found"><p>Choose the folder where you keep your code, or a shorter time.</p></Empty>)}
+      {git.data && git.data.length > 0 && (
+        <section>
+          <h2>Git histories to tidy<small>{size(sum(git.data, (h) => h.loose))}</small></h2>
+          <p className="dim">Git keeps loose pieces until it tidies up. buildr-clean never changes a Git history, so run the command yourself. It keeps every branch and tag, and drops abandoned commits older than two weeks.</p>
+          <ul className="panel lines updates">
+            {git.data.map((h) => <li key={h.path}><span><FileCell path={h.path} /><small>{size(h.loose)} loose, of {size(h.bytes)}</small></span>{h.command && <Command text={h.command} />}</li>)}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

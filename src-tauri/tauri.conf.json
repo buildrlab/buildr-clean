@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "buildr-clean", "width": 1120, "height": 780, "minWidth": 820, "minHeight": 580 }],
+    "windows": [{ "create": false, "title": "buildr-clean", "width": 1120, "height": 780, "minWidth": 820, "minHeight": 580 }],
     "security": {
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }

@@ -28,7 +28,7 @@ buildr-clean explains every item in plain words before you clear it, lets you un
 | Startup items | Switch off programs that start by themselves |
 | History and undo | Everything you cleared, and what can still be put back |
 
-There is also a regular clean, once a week or month, that clears only the safe items.
+Two things can run while the app is closed, if you switch them on: a regular clean of the safe items, and a warning when free space drops below the amount you choose or your disk could be full within two weeks.
 
 ## AI storage
 
@@ -51,6 +51,7 @@ Ollama models share files. buildr-clean removes a shared file only when the last
 - **Languages:** JavaScript, TypeScript, Python, Java, Kotlin, Scala, Clojure, Go, Rust, C, C++, C#, F#, Swift, Objective-C, Dart, PHP, Ruby, Elixir, Erlang, Haskell, OCaml, Elm, PureScript, Gleam, Zig, Nim, Crystal, D, Julia, R, Perl, Lua, Lisp and Solidity, plus Unity, Unreal and Godot projects. One missing? [Adding a rule](docs/RULES.md) takes a few lines.
 - **Worktrees:** buildr-clean asks git about each one. It refuses to remove a worktree with uncommitted changes, commits that are not pushed or merged, a lock, or any use in the last day.
 - **Maven:** libraries you built yourself sit next to downloaded ones in `.m2`, and may exist nowhere else. Only the downloaded ones are cleared.
+- **Git histories:** finds projects with a lot of loose Git history and gives you the command that tidies it. buildr-clean never changes a Git history itself.
 - **Old versions:** Node.js, Python, Java, Ruby, Rust and Flutter versions are listed one by one, and never ticked for you.
 
 ## Install

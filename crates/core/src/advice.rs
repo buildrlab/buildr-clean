@@ -9,7 +9,7 @@ use crate::measure::{size, Progress};
 use crate::remove::Disk;
 use crate::rules::{Found, Safety};
 use crate::settings::write;
-use crate::{Env, Os};
+use crate::{space, Env, Os};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -102,10 +102,23 @@ pub fn advise(env: &Env, found: &[Found], ai: &Overview, disks: &[Disk], progres
         add("ios-backups", format!("{} phone and tablet backups use {}", f.items.len(), gb(f.bytes)), "If your devices back up to iCloud, older ones here may not be needed.", f.bytes, Some("clean"), None, Some("Check that a recent backup exists somewhere else first."));
     }
 
+    if let Some(d) = disks.iter().find(|d| d.main) {
+        if let Some(days) = space::days_left(&space::record(env, d.free)) {
+            add(
+                "filling-up",
+                format!("At this pace your disk is full in about {}", space::in_words(days)),
+                "This looks at how your free space changed over the last month. What grew, on this page, shows where it went.",
+                0,
+                Some("map"),
+                None,
+                None,
+            );
+        }
+    }
     if let Some(d) = disks.iter().find(|d| d.main && d.total > 0 && d.free * 10 < d.total) {
         add("low-disk", format!("Only {} is free", gb(d.free)), "Computers slow down and updates fail when the disk is nearly full. Aim for at least 10% free. Large files is the quickest place to look.", 0, Some("large"), None, None);
     }
-    out.sort_by_key(|a| (a.id != "low-disk", std::cmp::Reverse(a.bytes)));
+    out.sort_by_key(|a| (!["low-disk", "filling-up"].contains(&a.id.as_str()), std::cmp::Reverse(a.bytes)));
     out
 }
 

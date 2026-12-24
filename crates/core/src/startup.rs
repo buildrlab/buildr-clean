@@ -60,7 +60,8 @@ pub fn list(env: &Env) -> Vec<StartupItem> {
         .into_iter()
         .filter_map(|(p, place)| {
             let (label, command) = read_agent(&p)?;
-            (label != crate::schedule::LABEL).then(|| StartupItem { name: friendly(&label), enabled: !off(&label), command, changeable: true, place: place.into(), id: label })
+            let ours = [crate::schedule::CLEAN.label, crate::schedule::WATCH.label].contains(&label.as_str());
+            (!ours).then(|| StartupItem { name: friendly(&label), enabled: !off(&label), command, changeable: true, place: place.into(), id: label })
         })
         .collect()
 }

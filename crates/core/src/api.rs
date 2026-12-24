@@ -3,8 +3,9 @@
 use crate::measure::Progress;
 use crate::remove::How;
 use crate::rules::Pick;
+use crate::schedule::Every;
 use crate::settings::Settings;
-use crate::{advice, ai, apps, finder, guard, remove, rules, schedule, startup, updates, worktrees, Env, Os, Result};
+use crate::{advice, ai, apps, finder, guard, histories, remove, rules, schedule, startup, updates, worktrees, Env, Os, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -61,7 +62,7 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
                 "settings": Settings::load(env),
                 "held": remove::held(env).iter().map(|h| h.bytes).sum::<u64>(),
                 "full_access": full_disk_access(env),
-                "schedule": schedule::get(env),
+                "schedule": schedule::get(env, schedule::CLEAN),
                 "rule_problems": rules::load(env).1,
                 "purged": purged,
             }))
@@ -124,8 +125,15 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "save_settings" => out(read::<Settings>(&args, "settings")?.save(env)?),
         "schedule" => {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            out(schedule::set(env, read(&args, "every")?, &exe)?)
+            out(schedule::set(env, schedule::CLEAN, read(&args, "every")?, &exe)?)
         }
+        "warn_below" => {
+            let gb: u64 = read(&args, "gb")?;
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            schedule::set(env, schedule::WATCH, if gb == 0 { Every::Never } else { Every::Day }, &exe)?;
+            out(Settings { warn_below_gb: gb, ..Settings::load(env) }.save(env)?)
+        }
+        "histories" => started(env, &|env, p| out(histories::list(env, o.root.clone(), 50_000_000, p)?)),
         _ => Err(format!("Unknown command: {command}")),
     }
 }

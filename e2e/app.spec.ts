@@ -98,6 +98,12 @@ test("worktrees with unsaved work cannot be removed", async ({ page }) => {
   expect(has("code/shop/.claude/worktrees/fix-cart/.env")).toBe(true);
 });
 
+test("a loose Git history comes with the command that tidies it", async ({ page }) => {
+  await advanced(page, "Code and packages");
+  await expect(page.getByRole("heading", { name: /^Git histories to tidy/ })).toBeVisible();
+  await expect(page.getByText(/^git -C ".*website" gc$/)).toBeVisible();
+});
+
 test("AI storage lists models, spots a copy and removes one", async ({ page }) => {
   await advanced(page, "AI storage");
   await expect(page.getByText("llama3.3:70b")).toBeVisible();
