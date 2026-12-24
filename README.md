@@ -6,7 +6,7 @@
 
 buildr-clean explains every item in plain words before you clear it, lets you undo, and knows what AI models and coding agents leave on your disk.
 
-> **This is version 0.1, and it has not run on a real Mac or Windows PC yet.** It has been tested on Linux and, for the engine, under Windows emulation. Do not clean a computer you care about with it until this note is gone. To look without changing anything, run the command line without `--yes`.
+> **This is an early version (0.1).** On every change, GitHub installs it on a real Mac and a real Windows machine, opens it and runs a scan, and tests cleaning and undo there on throwaway folders. Nobody has used it day to day yet, so look through the list before you clear anything you care about. To look without changing anything, run the command line without `--yes`.
 
 ## Two modes
 

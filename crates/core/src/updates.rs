@@ -181,6 +181,6 @@ pub fn read_npm(text: &str) -> Result<Vec<Update>> {
             let x = x.as_array().and_then(|a| a.first()).unwrap_or(x);
             update(name, &s(x, "current"), &s(x, "latest"), false, "npm install -g {}@latest")
         })
-        .filter(|u| u.from != u.to && !u.to.is_empty())
+        .filter(|u| u.from.trim_start_matches('v') != u.to.trim_start_matches('v') && !u.to.is_empty())
         .collect())
 }

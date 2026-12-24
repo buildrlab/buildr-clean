@@ -777,7 +777,7 @@ fn package_managers_are_understood() {
     let winget = "\r   - \r   \\ \rName            Id              Version Available\r\n--------------------------------------------------\r\nMozilla Firefox Mozilla.Firefox 140.0   141.0\r\nGit             Git.Git         2.50    2.51\r\n2 upgrades available.\r\n";
     assert_eq!(line(&updates::read_winget(winget).unwrap()), ["Mozilla Firefox 140.0>141.0 winget upgrade --id Mozilla.Firefox --exact", "Git 2.50>2.51 winget upgrade --id Git.Git --exact"]);
     assert!(updates::read_winget("No installed package found matching input criteria.").unwrap().is_empty());
-    let npm = r#"{"@anthropic-ai/claude-code":{"current":"2.1.0","wanted":"2.1.0","latest":"2.2.0"}}"#;
+    let npm = r#"{"@anthropic-ai/claude-code":{"current":"2.1.0","wanted":"2.1.0","latest":"2.2.0"},"same":{"current":"v1.28.1","latest":"1.28.1"}}"#;
     assert_eq!(line(&updates::read_npm(npm).unwrap()), ["@anthropic-ai/claude-code 2.1.0>2.2.0 npm install -g @anthropic-ai/claude-code@latest"]);
     assert!(updates::read_npm("").unwrap().is_empty());
 }
