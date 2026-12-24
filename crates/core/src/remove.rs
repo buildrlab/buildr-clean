@@ -99,7 +99,12 @@ struct Held {
     to: PathBuf,
     bytes: u64,
     label: String,
+    /// Fixed when it is held, so changing the setting later never shortens a promise already made.
+    until: u64,
 }
+
+/// What the cleanup that is running now has done so far, for the screen.
+pub static CLEANING: Progress = Progress::new();
 
 /// Removes the targets, writes the result to the history and returns it.
 pub fn run(env: &Env, title: &str, targets: Vec<Target>, dry_run: bool) -> Report {
@@ -113,6 +118,7 @@ pub fn run(env: &Env, title: &str, targets: Vec<Target>, dry_run: bool) -> Repor
         free_before: free_space(&env.home),
         ..Default::default()
     };
+    CLEANING.reset();
     for target in &targets {
         if settings.excludes(&target.path) {
             report.problem(format!("{} is on your list of things to leave alone", target.path.display()));
@@ -158,7 +164,8 @@ fn one(env: &Env, path: &Path, target: &Target, report: &mut Report) -> Result<(
         return Ok(());
     }
     if target.how == How::Hold {
-        hold(env, path, &target.label, found.bytes, &report.id)?;
+        hold(env, path, &target.label, found.bytes, report)?;
+        CLEANING.add(found.files, found.bytes);
         report.line(&target.label, found.bytes, found.files, true);
         return Ok(());
     }
@@ -193,10 +200,10 @@ fn delete(path: &Path, done: &mut Deleted) {
             return if done.failed > before { Ok(()) } else { std::fs::remove_dir(path) };
         }
         unlink(path)?;
+        let bytes = if link_info(&m).is_none_or(|(_, names)| names <= 1) { disk_bytes(&m) } else { 0 };
         done.files += 1;
-        if link_info(&m).is_none_or(|(_, names)| names <= 1) {
-            done.bytes += disk_bytes(&m);
-        }
+        done.bytes += bytes;
+        CLEANING.add(1, bytes);
         Ok(())
     })();
     if let Err(e) = result {
@@ -234,7 +241,9 @@ fn manifest(env: &Env, run: &str) -> PathBuf {
     env.data.join("held").join(format!("{run}.jsonl"))
 }
 
-fn hold(env: &Env, path: &Path, label: &str, bytes: u64, run: &str) -> Result<()> {
+fn hold(env: &Env, path: &Path, label: &str, bytes: u64, report: &Report) -> Result<()> {
+    let run = report.id.as_str();
+    let until = report.time + Settings::load(env).hold_days * 86400;
     let fail = |e: std::io::Error| format!("{}: {}", path.display(), plain(&e));
     let name = path.file_name().unwrap_or_default();
     let mut root = env.data.join("held");
@@ -252,7 +261,7 @@ fn hold(env: &Env, path: &Path, label: &str, bytes: u64, run: &str) -> Result<()
         }
         let to = slot.join(name);
         // Written before the move, so a crash can never leave a held file nobody knows about.
-        let line = serde_json::to_string(&Held { from: path.into(), to: to.clone(), bytes, label: label.into() }).map_err(|e| e.to_string())?;
+        let line = serde_json::to_string(&Held { from: path.into(), to: to.clone(), bytes, label: label.into(), until }).map_err(|e| e.to_string())?;
         let file = manifest(env, run);
         std::fs::create_dir_all(env.data.join("held"))
             .and_then(|_| std::fs::OpenOptions::new().create(true).append(true).open(&file))
@@ -370,7 +379,6 @@ pub struct HeldItem {
 }
 
 pub fn held(env: &Env) -> Vec<HeldRun> {
-    let days = Settings::load(env).hold_days;
     let mut runs: Vec<HeldRun> = std::fs::read_dir(env.data.join("held"))
         .into_iter()
         .flatten()
@@ -381,7 +389,7 @@ pub fn held(env: &Env) -> Vec<HeldRun> {
             let time: u64 = id.split('-').next()?.parse().ok()?;
             (!items.is_empty()).then(|| HeldRun {
                 time,
-                until: time + days * 86400,
+                until: items.iter().map(|h| h.until).max().unwrap_or(time),
                 bytes: items.iter().map(|h| h.bytes).sum(),
                 items: items.into_iter().map(|h| HeldItem { path: h.from, label: h.label, bytes: h.bytes }).collect(),
                 id,

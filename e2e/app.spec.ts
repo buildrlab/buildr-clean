@@ -57,6 +57,32 @@ test("advanced clean holds sessions, and undo brings them back", async ({ page }
   expect(has(".claude/projects/-code-shop/3f0c.jsonl")).toBe(true);
 });
 
+test("a plan ticks enough to reach the goal and nothing personal", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Easy", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "I need" }).fill("5000");
+  await page.getByRole("button", { name: "Show me how" }).click();
+  await expect(page.getByRole("heading", { name: /^Only .* of 5.0 TB can go/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Claude Code sessions older than 30 days" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Trash" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { checked: true }).first()).toBeVisible();
+});
+
+test("a Mac shows files from removed apps", async ({ page }) => {
+  // The engine only looks for these on a Mac, so its answers are stood in for here.
+  await page.route("/rpc", async (route) => {
+    const { name } = route.request().postDataJSON();
+    if (name === "orphans") return route.fulfill({ json: [{ id: "com.gone.app", bytes: 5e8, newest: 1.7e9, paths: ["/Users/sam/Library/Caches/com.gone.app"] }] });
+    const response = await route.fetch();
+    return name === "start" ? route.fulfill({ json: { ...(await response.json()), os: "mac" } }) : route.fulfill({ response });
+  });
+  await advanced(page, "Uninstall apps");
+  await page.getByRole("button", { name: "Find leftovers" }).click();
+  await page.getByRole("checkbox", { name: "com.gone.app" }).check();
+  await page.getByRole("button", { name: /^Remove 500/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("files from 1 removed app");
+});
+
 test("AI storage lists models, spots a copy and removes one", async ({ page }) => {
   await advanced(page, "AI storage");
   await expect(page.getByText("llama3.3:70b")).toBeVisible();

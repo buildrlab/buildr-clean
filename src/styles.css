@@ -36,7 +36,7 @@ button.icon { min-height: 28px; width: 28px; padding: 0; border: 0; background: 
 button.icon svg { width: 16px; height: 16px } button.icon:hover { color: var(--accent) }
 button.link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; white-space: normal }
 input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--fill) }
-input[type=search], select { font: inherit; color: inherit; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel) }
+input[type=search], input[type=number], select { font: inherit; color: inherit; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel) }
 
 /* Frame */
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 600 20px/1 var(--head) }
@@ -78,6 +78,8 @@ section > ul + button { margin-top: 12px } section > h2 + .dim { margin: -4px 0 
 .spin { width: 16px; height: 16px; flex: none; display: inline-block; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite } @keyframes spin { to { rotate: 1turn } }
 .working { display: flex; align-items: center; gap: 16px; padding: 28px 0 } .working > .spin { width: 28px; height: 28px; border-width: 3px; color: var(--accent) } .working small { display: block; font-variant-numeric: tabular-nums } .working button { margin-left: 16px }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px } .picker { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 14px } .picker select, .picker button { font-size: 14px }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px } .ask > div { flex: 1 1 320px } .ask h2 { font-size: 17px; margin-bottom: 4px }
+.goal, .goal label { display: flex; align-items: center; gap: 10px } .goal input { width: 96px; padding-right: 6px }
 .search { position: relative; flex: 1 1 200px } .search svg { position: absolute; left: 11px; top: 9px; color: var(--dim) } .search input { width: 100%; padding-left: 36px }
 .tray { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding: 12px 20px; background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -6px 20px rgb(8 12 28 / .08); z-index: 2 }
 .tray + .tray { display: none } main:has(> .tray)::after { display: none }

@@ -3,7 +3,7 @@
 use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{How, Report};
 use buildr_clean_core::rules::{Pick, Safety};
-use buildr_clean_core::{ai, api, finder, remove, rules, Env};
+use buildr_clean_core::{advice, ai, api, finder, remove, rules, Env};
 use clap::{Args, Parser, Subcommand};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -37,6 +37,12 @@ enum Command {
     Clean {
         /// Ids from `scan`. Leave empty for the same set as easy mode
         ids: Vec<String>,
+        #[command(flatten)]
+        remove: Remove,
+    },
+    /// Plan the gentlest way to free this many GB, or do it with --yes
+    Free {
+        gb: f64,
         #[command(flatten)]
         remove: Remove,
     },
@@ -151,6 +157,17 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             let picks: Vec<Pick> = ids.into_iter().map(|id| Pick { id, paths: None }).collect();
             return report(rules::clean(&env, &picks, how(&remove), !remove.yes, "Command line"));
+        }
+        Command::Free { gb, remove } => {
+            if !(gb > 0.0 && gb < 1e6) {
+                return Err("Give a number of GB, such as 20".into());
+            }
+            let plan = advice::plan(&rules::scan(&env, &progress, None).iter().map(Into::into).collect::<Vec<_>>(), (gb * 1e9) as u64);
+            if plan.short > 0 && !cli.json {
+                println!("Only {} can go without touching your own files. For the rest, try: buildr-clean large\n", size(plan.bytes));
+            }
+            let picks: Vec<Pick> = plan.ids.into_iter().map(|id| Pick { id, paths: None }).collect();
+            return report(rules::clean(&env, &picks, how(&remove), !remove.yes, "Free up space"));
         }
         Command::Ai { ids, remove } if ids.is_empty() => {
             let _ = remove;

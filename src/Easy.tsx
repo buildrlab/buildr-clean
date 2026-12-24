@@ -2,7 +2,7 @@ import { ArrowRight, Check, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { call, type Found, openPlace, type Report } from "./api";
 import { count, size, sum } from "./format";
-import { Bar, Chevron, Outcome, Problem, Tick, undo, useProgress, useShared, Working } from "./ui";
+import { Bar, Chevron, Goal, Outcome, Problem, Tick, undo, useProgress, useShared, Working } from "./ui";
 
 const GROUPS: Record<string, [string, string]> = {
   system: ["System leftovers", "Temporary files, old logs and crash reports."],
@@ -24,17 +24,18 @@ function DiskLine() {
 }
 
 export function Easy() {
-  const { start, scan, scanning, scanError, rescan, refresh, go, toast } = useShared();
+  const { start, scan, scanning, scanError, rescan, refresh, go, setGoal, toast } = useShared();
   const [off, setOff] = useState<Set<string>>(new Set(["trash"]));
   const [open, setOpen] = useState("");
   const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const progress = useProgress("scan", scanning);
+  const cleared = useProgress("clean", cleaning);
   const [undone, setUndone] = useState(false);
   useEffect(() => { if (scanning) setReport(null); }, [scanning]);
 
-  if (cleaning) return <div className="hero"><Working label="Cleaning up" progress={null} /></div>;
+  if (cleaning) return <div className="hero"><Working label="Cleaning up" progress={cleared} verb="cleared" /></div>;
 
   if (report) {
     return (
@@ -119,6 +120,11 @@ export function Easy() {
       {waiting.length > 0 && (
         <p className="note">Close {[...new Set(waiting.map((f) => f.open_app))].join(", ")} to clear another {size(sum(waiting, (f) => f.bytes))}, then <button className="link" onClick={rescan}>check again</button>.</p>
       )}
+
+      <section className="panel pad ask">
+        <div><h2>Need more room than this?</h2><p className="dim">Say how much. You get a list of what could go, and choose from it yourself.</p></div>
+        <Goal label="I need" action="Show me how" set={(bytes) => { setGoal(bytes); go("clean"); }} />
+      </section>
 
       {tips.length > 0 && (
         <section>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { type App, call, type Report } from "../api";
-import { count, size, sum } from "../format";
-import { Dialog, Empty, Finder, Head, Outcome, Problem, Tick, undo, useJob, useShared, Where, Working } from "../ui";
+import { type App, call, type Orphan, type Report } from "../api";
+import { ago, count, size, sum } from "../format";
+import { Dialog, Empty, Finder, Footer, Head, Outcome, Problem, Tick, undo, useJob, useShared, Where, Working } from "../ui";
 
 export function AppsPage() {
   const { start, refresh, toast } = useShared();
@@ -42,6 +42,7 @@ export function AppsPage() {
           </tbody>
         </table></div>
       ) : <Empty title="No apps found" />)}
+      {start.os === "mac" && <Orphans />}
       {app && (report ? (
         <Dialog title={windows ? "Follow the uninstaller" : report.held ? `${app.name} is uninstalled` : `${app.name} is still here`} close={close}>
           {windows ? <p>{app.name} opened its own uninstaller. Finish the steps there.</p> : <Outcome report={report} />}
@@ -61,6 +62,42 @@ export function AppsPage() {
           <div className="acts"><button onClick={close}>Cancel</button><button className="primary" disabled={busy} onClick={go}>{busy && <span className="spin" />}Uninstall</button></div>
         </Dialog>
       ))}
+    </>
+  );
+}
+
+/** Files whose app is no longer on this Mac. */
+function Orphans() {
+  const { remove } = useShared();
+  const job = useJob<Orphan[]>("orphans");
+  const [ticks, setTicks] = useState<Set<string>>(new Set());
+  const picked = (job.data ?? []).filter((o) => ticks.has(o.id));
+  const bytes = sum(picked, (o) => o.bytes);
+  const look = () => { setTicks(new Set()); job.run(); };
+  return (
+    <>
+      <section>
+        <h2>Files from apps you already removed</h2>
+        <p className="dim">Caches and logs named after an app that is not on this Mac any more, and not touched for three months. An app kept on another disk can show up here, so check the name first.</p>
+        {job.error && <Problem>{job.error}</Problem>}
+        {job.busy ? <Working label="Looking for leftovers" progress={job.progress} stop={job.stop} /> : <button onClick={look}>{job.data ? "Look again" : "Find leftovers"}</button>}
+      </section>
+      {!job.busy && job.data && (job.data.length ? (
+        <ul className="panel lines">
+          {job.data.map((o) => (
+            <li key={o.id}>
+              <Tick label={o.id} on={ticks.has(o.id)} set={(on) => { const n = new Set(ticks); on ? n.add(o.id) : n.delete(o.id); setTicks(n); }} />
+              <details><summary>{o.id}<small>last used {ago(o.newest)}</small></summary><ul className="paths">{o.paths.map((p) => <li key={p}><Where path={p} /></li>)}</ul></details>
+              <b>{size(o.bytes)}</b>
+            </li>
+          ))}
+        </ul>
+      ) : <Empty title="No leftovers found" />)}
+      {picked.length > 0 && (
+        <Footer text={<><b>{size(bytes)}</b> ticked</>}>
+          <button className="primary" onClick={() => remove({ what: `files from ${count(picked.length, "removed app")}`, bytes, run: (how) => call<Report>("clean_orphans", { ids: picked.map((o) => o.id), how }), done: look })}>Remove {size(bytes)}</button>
+        </Footer>
+      )}
     </>
   );
 }

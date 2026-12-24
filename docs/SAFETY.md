@@ -17,12 +17,13 @@ The window and the command line send names and paths, but the engine looks every
 
 ## Holding
 
-What rebuilds itself is deleted. Everything else is *held*: moved to a private folder on the same disk, which is instant. You can put it back until the time is up (7 days unless you change it). Then it is deleted the next time the app opens. Held files still use space until then, and the app says so.
+What rebuilds itself is deleted. Everything else is *held*: moved to a private folder on the same disk, which is instant. You can put it back until the time is up (7 days unless you change it). Then it is deleted the next time the app opens. Held files still use space until then, and the app says so. The date is fixed when a file is held, so a shorter setting later never cuts it short.
 
 Emptying the Trash or Recycle Bin always deletes.
 
 ## Known limits
 
+- Files from removed Mac apps are found by the id in their name. An app that lives outside the Applications folders looks removed, so only caches and logs untouched for 90 days are listed, nothing starts ticked, and they are held unless you choose otherwise.
 - **Sizes on a Mac can be too high.** APFS lets files share storage, and there is no cheap way to tell. Time Machine snapshots can also keep deleted files for up to a day.
 - **Hard links are not detected on Windows,** so pnpm folders can look bigger than the space they give back.
 - **An app opened during a cleanup** may notice missing cache files. We check for open apps just before cleaning, not throughout.

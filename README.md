@@ -16,13 +16,13 @@ buildr-clean explains every item in plain words before you clear it, lets you un
 
 | Tool | What it does |
 | --- | --- |
-| Clean | 92 kinds of clutter, each marked *Safe*, *Worth a check* or *Yours to decide*, down to the exact files |
+| Clean | 99 kinds of clutter, each marked *Safe*, *Worth a check* or *Yours to decide*, down to the exact files. Say "I need 20 GB" and it plans the gentlest way there |
 | AI storage | Every model and agent on your computer, with advice (see below) |
 | Disk map | A picture of your disk where bigger boxes take more space |
 | Large files | The biggest files, by age and kind |
 | Duplicates | Files with identical content. One copy is always kept |
 | Code projects | `node_modules`, `target`, virtual environments and other folders a build makes again |
-| Uninstall apps | On a Mac, the app and the files it would leave behind. On Windows, the app's own uninstaller |
+| Uninstall apps | On a Mac, the app and the files it would leave behind, plus files from apps you already removed. On Windows, the app's own uninstaller |
 | Startup items | Switch off programs that start by themselves |
 | History and undo | Everything you cleared, and what can still be put back |
 
@@ -55,6 +55,7 @@ buildr-clean scan                      # what can be cleared
 buildr-clean clean                     # preview the safe items
 buildr-clean clean --yes               # clear them
 buildr-clean clean npm-cache --yes     # clear one thing
+buildr-clean free 20                   # plan the gentlest way to free 20 GB
 buildr-clean ai                        # models and AI tools
 buildr-clean duplicates ~/Pictures
 buildr-clean undo <id>

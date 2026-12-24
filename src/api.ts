@@ -24,6 +24,8 @@ export interface Report {
   items: { label: string; bytes: number; files: number; held: boolean }[];
   problems: string[]; problem_count: number; free_before: number; free_after: number;
 }
+export interface Plan { ids: string[]; bytes: number; short: number }
+export interface Orphan { id: string; bytes: number; newest: number; paths: string[] }
 export interface Settings {
   mode: "easy" | "advanced"; theme: "system" | "light" | "dark"; hold_days: number;
   removal: "auto" | "hold" | "delete"; exclusions: string[]; welcomed: boolean;

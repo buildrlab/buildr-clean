@@ -17,6 +17,20 @@ pub struct Progress {
 }
 
 impl Progress {
+    pub const fn new() -> Self {
+        Progress { files: AtomicU64::new(0), bytes: AtomicU64::new(0), cancel: AtomicBool::new(false) }
+    }
+
+    pub fn reset(&self) {
+        self.files.store(0, Relaxed);
+        self.bytes.store(0, Relaxed);
+    }
+
+    pub fn add(&self, files: u64, bytes: u64) {
+        self.files.fetch_add(files, Relaxed);
+        self.bytes.fetch_add(bytes, Relaxed);
+    }
+
     pub fn stopped(&self) -> bool {
         self.cancel.load(Relaxed)
     }
@@ -95,8 +109,7 @@ pub fn walk(root: &Path, progress: &Progress, enter: &(dyn Fn(&Path) -> bool + S
 }
 
 fn count(progress: &Progress, m: &Metadata) {
-    progress.files.fetch_add(1, Relaxed);
-    progress.bytes.fetch_add(disk_bytes(m), Relaxed);
+    progress.add(1, disk_bytes(m));
 }
 
 #[cfg(unix)]

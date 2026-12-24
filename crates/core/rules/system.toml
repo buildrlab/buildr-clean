@@ -172,3 +172,13 @@ after = "The download starts from the beginning if you try it again."
 mac = ["~/Downloads/*.crdownload", "~/Downloads/*.part", "~/Downloads/*.download"]
 windows = ["~/Downloads/*.crdownload", "~/Downloads/*.part", "~/Downloads/*.partial"]
 linux = ["~/Downloads/*.crdownload", "~/Downloads/*.part"]
+
+[[rule]]
+id = "old-screenshots"
+name = "Old screenshots on the Desktop"
+group = "personal"
+safety = "careful"
+min_age_days = 90
+what = "Screenshots and screen recordings on your Desktop from more than three months ago."
+after = "They are gone, so look through the list first."
+mac = ["~/Desktop/Screenshot *.png", "~/Desktop/Screen Shot *.png", "~/Desktop/Screen Recording *.mov"]

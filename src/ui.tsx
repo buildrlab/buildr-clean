@@ -13,6 +13,9 @@ export interface Shared {
   rescan: () => Promise<void>;
   refresh: () => Promise<void>;
   go: (page: Page) => void;
+  /** Bytes the person asked for in easy mode. The Clean page plans for it, then clears it. */
+  goal: number;
+  setGoal: (bytes: number) => void;
   save: (change: Partial<Settings>) => Promise<void>;
   remove: (ask: Ask) => void;
   toast: (text: string) => void;
@@ -60,13 +63,13 @@ export function useJob<T>(name: string) {
   return { data, setData, busy, error, run, stop, progress };
 }
 
-export function Working({ label, progress, stop }: { label: string; progress: Counter | null; stop?: () => void }) {
+export function Working({ label, progress, stop, verb = "read" }: { label: string; progress: Counter | null; stop?: () => void; verb?: string }) {
   return (
     <div className="working" role="status">
       <span className="spin" />
       <div>
         <b>{label}</b>
-        <small>{progress?.files ? `${count(progress.files, "file")} read, ${size(progress.bytes)}` : "This can take a minute on a full disk."}</small>
+        <small>{progress?.files ? `${count(progress.files, "file")} ${verb}, ${size(progress.bytes)}` : "This can take a minute on a full disk."}</small>
       </div>
       {stop && <button onClick={stop}>Stop</button>}
     </div>
@@ -146,6 +149,18 @@ export function Bar({ part, whole }: { part: number; whole: number }) {
 
 export const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={open ? "chev open" : "chev"} />;
 
+/** "I need 20 GB". */
+export function Goal({ label, action, set }: { label: string; action: string; set: (bytes: number) => void }) {
+  const [gb, setGb] = useState("20");
+  const ok = Number(gb) > 0 && Number(gb) < 1e6;
+  return (
+    <form className="goal" onSubmit={(e) => { e.preventDefault(); if (ok) set(Math.round(Number(gb) * 1e9)); }}>
+      <label>{label}<input type="number" min="0.1" step="any" value={gb} onChange={(e) => setGb(e.target.value)} />GB</label>
+      <button disabled={!ok}>{action}</button>
+    </form>
+  );
+}
+
 /** Long lists stay quick by showing the first part. */
 export function useMore(total: number, step = 100) {
   const [n, set] = useState(step);
@@ -190,6 +205,7 @@ export function RemoveDialog({ ask, close }: { ask: Ask; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<Report | null>(null);
+  const progress = useProgress("clean", busy);
 
   if (report) {
     const finish = () => { close(); ask.done?.(); };
@@ -224,6 +240,7 @@ export function RemoveDialog({ ask, close }: { ask: Ask; close: () => void }) {
         {option("delete", "Delete now", "The space comes back straight away. This cannot be undone.")}
       </fieldset>
       {error && <Problem>{error}</Problem>}
+      {busy && progress && <p role="status">{count(progress.files, "file")} done, {size(progress.bytes)}</p>}
       <div className="acts"><button onClick={close} disabled={busy}>Cancel</button><button className={how === "delete" ? "danger" : "primary"} disabled={busy} onClick={go}>{busy && <span className="spin" />}{how === "delete" ? "Delete" : "Remove"} {size(ask.bytes)}</button></div>
     </Dialog>
   );

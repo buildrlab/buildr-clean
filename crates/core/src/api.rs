@@ -66,6 +66,8 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
                 "purged": purged,
             }))
         }
+        // Cleaning has no job of its own, because it must never be stopped half way.
+        "progress" if job == "clean" => out(json!({ "files": remove::CLEANING.files.load(Relaxed), "bytes": remove::CLEANING.bytes.load(Relaxed) })),
         "progress" => {
             let jobs = jobs().lock().unwrap();
             out(jobs.get(&job).map(|p| json!({ "files": p.files.load(Relaxed), "bytes": p.bytes.load(Relaxed) })))
@@ -106,6 +108,9 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "clean_duplicates" => out(finder::clean_duplicates(env, &read::<Vec<finder::KeepOne>>(&args, "groups")?, o.how, o.dry_run)),
         "clean_projects" => out(finder::clean_projects(env, &read::<Vec<PathBuf>>(&args, "paths")?, o.how, o.dry_run)),
         "apps" => started(env, &|env, p| out(apps::list(env, p))),
+        "orphans" => started(env, &|env, p| out(apps::orphans(env, p))),
+        "clean_orphans" => out(apps::clean_orphans(env, &read::<Vec<String>>(&args, "ids")?, o.how, o.dry_run)),
+        "plan" => out(advice::plan(&read::<Vec<advice::Candidate>>(&args, "found")?, read(&args, "goal")?)),
         "uninstall" => out(apps::uninstall(env, &read::<String>(&args, "id")?, read(&args, "leftovers").unwrap_or(false), o.dry_run)?),
         "startup" => out(startup::list(env)),
         "set_startup" => out(startup::set(env, &read::<String>(&args, "id")?, read(&args, "enabled")?)?),

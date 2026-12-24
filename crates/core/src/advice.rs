@@ -7,7 +7,7 @@ use crate::ai::Overview;
 use crate::env::{now, read_json};
 use crate::measure::{size, Progress};
 use crate::remove::Disk;
-use crate::rules::Found;
+use crate::rules::{Found, Safety};
 use crate::settings::write;
 use crate::{Env, Os};
 use serde::{Deserialize, Serialize};
@@ -107,6 +107,61 @@ pub fn advise(env: &Env, found: &[Found], ai: &Overview, disks: &[Disk], progres
     }
     out.sort_by_key(|a| (a.id != "low-disk", std::cmp::Reverse(a.bytes)));
     out
+}
+
+// ---- A plan for a goal --------------------------------------------------------------------
+
+/// The parts of a scan result that a plan needs, so the screen can plan without scanning again.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Candidate {
+    pub id: String,
+    pub safety: Safety,
+    pub group: String,
+    pub kind: Option<String>,
+    pub bytes: u64,
+    pub open_app: Option<String>,
+}
+
+impl From<&Found> for Candidate {
+    fn from(f: &Found) -> Self {
+        Candidate { id: f.rule.id.clone(), safety: f.rule.safety, group: f.rule.group.clone(), kind: f.rule.kind.clone(), bytes: f.bytes, open_app: f.open_app.clone() }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Plan {
+    /// Rule ids, gentlest first.
+    pub ids: Vec<String>,
+    pub bytes: u64,
+    /// How far it falls short of the goal.
+    pub short: u64,
+}
+
+/// The gentlest way to free `goal` bytes: safe things first, then as few of the "worth a check"
+/// ones as will do. Someone's own data is never part of a plan, even when that means falling short.
+/// Nor is the Trash, which holds their files and cannot be undone.
+pub fn plan(found: &[Candidate], goal: u64) -> Plan {
+    let of = |s: Safety| {
+        let mut list: Vec<&Candidate> = found.iter().filter(|f| f.safety == s && f.open_app.is_none() && f.group != "personal" && f.kind.as_deref() != Some("trash") && f.bytes > 0).collect();
+        list.sort_by_key(|f| std::cmp::Reverse(f.bytes));
+        list
+    };
+    let mut picked: Vec<&Candidate> = vec![];
+    let mut bytes = 0;
+    for f in of(Safety::Safe).into_iter().chain(of(Safety::Check)) {
+        if bytes >= goal {
+            break;
+        }
+        bytes += f.bytes;
+        picked.push(f);
+    }
+    // The last one added may have made earlier, less gentle ones unnecessary.
+    for i in (0..picked.len()).rev() {
+        if picked[i].safety == Safety::Check && bytes - picked[i].bytes >= goal {
+            bytes -= picked.remove(i).bytes;
+        }
+    }
+    Plan { ids: picked.iter().map(|f| f.id.clone()).collect(), bytes, short: goal.saturating_sub(bytes) }
 }
 
 // ---- What grew ----------------------------------------------------------------------------

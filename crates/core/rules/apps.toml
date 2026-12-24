@@ -151,3 +151,81 @@ what = "Working files for Premiere Pro and After Effects."
 after = "Projects take longer to open once while previews are rebuilt."
 mac = ["~/Library/Application Support/Adobe/Common/Media Cache Files", "~/Library/Application Support/Adobe/Common/Media Cache"]
 windows = ["{roaming}/Adobe/Common/Media Cache Files", "{roaming}/Adobe/Common/Media Cache"]
+
+[[rule]]
+id = "linear-cache"
+name = "Linear cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Linear"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/Linear/Cache", "~/Library/Application Support/Linear/Code Cache", "~/Library/Application Support/Linear/GPUCache"]
+windows = ["{roaming}/Linear/Cache", "{roaming}/Linear/Code Cache", "{roaming}/Linear/GPUCache"]
+linux = ["~/.config/Linear/Cache", "~/.config/Linear/Code Cache", "~/.config/Linear/GPUCache"]
+
+[[rule]]
+id = "github-desktop-cache"
+name = "GitHub Desktop cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["GitHub Desktop", "GitHubDesktop"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/GitHub Desktop/Cache", "~/Library/Application Support/GitHub Desktop/Code Cache", "~/Library/Application Support/GitHub Desktop/GPUCache"]
+windows = ["{roaming}/GitHub Desktop/Cache", "{roaming}/GitHub Desktop/Code Cache", "{roaming}/GitHub Desktop/GPUCache"]
+linux = ["~/.config/GitHub Desktop/Cache", "~/.config/GitHub Desktop/Code Cache", "~/.config/GitHub Desktop/GPUCache"]
+
+[[rule]]
+id = "whatsapp-classic-cache"
+name = "WhatsApp (older version) cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["WhatsApp"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/WhatsApp/Cache", "~/Library/Application Support/WhatsApp/Code Cache", "~/Library/Application Support/WhatsApp/GPUCache"]
+windows = ["{roaming}/WhatsApp/Cache", "{roaming}/WhatsApp/Code Cache", "{roaming}/WhatsApp/GPUCache"]
+linux = ["~/.config/WhatsApp/Cache", "~/.config/WhatsApp/Code Cache", "~/.config/WhatsApp/GPUCache"]
+
+[[rule]]
+id = "loom-cache"
+name = "Loom cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Loom"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/Loom/Cache", "~/Library/Application Support/Loom/Code Cache", "~/Library/Application Support/Loom/GPUCache"]
+windows = ["{roaming}/Loom/Cache", "{roaming}/Loom/Code Cache", "{roaming}/Loom/GPUCache"]
+linux = ["~/.config/Loom/Cache", "~/.config/Loom/Code Cache", "~/.config/Loom/GPUCache"]
+
+[[rule]]
+id = "clickup-cache"
+name = "ClickUp cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["ClickUp"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/ClickUp/Cache", "~/Library/Application Support/ClickUp/Code Cache", "~/Library/Application Support/ClickUp/GPUCache"]
+windows = ["{roaming}/ClickUp/Cache", "{roaming}/ClickUp/Code Cache", "{roaming}/ClickUp/GPUCache"]
+linux = ["~/.config/ClickUp/Cache", "~/.config/ClickUp/Code Cache", "~/.config/ClickUp/GPUCache"]
+
+[[rule]]
+id = "insomnia-cache"
+name = "Insomnia cache"
+group = "apps"
+safety = "safe"
+easy = true
+apps = ["Insomnia"]
+what = "Copies of pictures and files the app has already shown you."
+after = "The app downloads them again. Your work and sign-in stay."
+mac = ["~/Library/Application Support/Insomnia/Cache", "~/Library/Application Support/Insomnia/Code Cache", "~/Library/Application Support/Insomnia/GPUCache"]
+windows = ["{roaming}/Insomnia/Cache", "{roaming}/Insomnia/Code Cache", "{roaming}/Insomnia/GPUCache"]
+linux = ["~/.config/Insomnia/Cache", "~/.config/Insomnia/Code Cache", "~/.config/Insomnia/GPUCache"]

@@ -112,6 +112,8 @@ after = "You cannot resume those chats or restore those checkpoints."
 mac = ["~/.gemini/tmp/*"]
 windows = ["~/.gemini/tmp/*"]
 linux = ["~/.gemini/tmp/*"]
+# The search tool Gemini CLI downloads for itself.
+exclude = ["~/.gemini/tmp/bin"]
 
 [[rule]]
 id = "cursor-agent-versions"

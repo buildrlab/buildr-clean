@@ -39,6 +39,7 @@ export function App() {
   const [scanError, setScanError] = useState("");
   const [page, setPage] = useState<Page>("overview");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [goal, setGoal] = useState(0);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [toast, setToast] = useState("");
   const main = useRef<HTMLElement>(null);
@@ -77,7 +78,7 @@ export function App() {
     setSettingsOpen(false);
     if (!advanced) save({ mode: "advanced" });
   };
-  const shared: Shared = { start, scan, scanning, scanError, rescan, refresh, go, save, remove: setAsk, toast: setToast };
+  const shared: Shared = { start, scan, scanning, scanError, rescan, refresh, go, goal, setGoal, save, remove: setAsk, toast: setToast };
   const Current = PAGES.find(([id]) => id === page)![3];
 
   const mode = (

@@ -316,12 +316,12 @@ fn undo_never_overwrites_a_newer_file() {
 #[test]
 fn held_files_go_when_their_time_is_up() {
     let h = home();
-    let f = h.file("Documents/a", 9000);
-    remove::run(&h.env, "Test", vec![target(f, How::Hold)], false);
-    assert_eq!(remove::purge_expired(&h.env), 0);
+    remove::run(&h.env, "Test", vec![target(h.file("Documents/a", 9000), How::Hold)], false);
     Settings { hold_days: 0, ..Default::default() }.save(&h.env).unwrap();
-    assert!(remove::purge_expired(&h.env) >= 9000 || cfg!(windows));
-    assert!(remove::held(&h.env).is_empty());
+    assert_eq!(remove::purge_expired(&h.env), 0, "a shorter setting does not break the promise made earlier");
+    remove::run(&h.env, "Test", vec![target(h.file("Documents/b", 9000), How::Hold)], false);
+    assert!(remove::purge_expired(&h.env) >= 9000);
+    assert_eq!(remove::held(&h.env).len(), 1);
 }
 
 #[test]
@@ -585,4 +585,45 @@ fn the_api_answers() {
         call(c, serde_json::json!({})).unwrap_or_else(|e| panic!("{c}: {e}"));
     }
     assert!(call("format_disk", serde_json::Value::Null).is_err());
+}
+
+#[test]
+fn a_plan_uses_the_gentlest_things_that_reach_the_goal() {
+    let found = |id: &str, safety, group: &str, bytes| {
+        advice::Candidate { id: id.into(), safety, group: group.into(), kind: (id == "trash").then(|| "trash".into()), bytes, open_app: None }
+    };
+    let mut all = vec![
+        found("safe", Safety::Safe, "apps", 10),
+        found("small", Safety::Check, "developer", 5),
+        found("medium", Safety::Check, "developer", 30),
+        found("mine", Safety::Careful, "personal", 1000),
+        found("trash", Safety::Check, "system", 1000),
+        found("downloads", Safety::Check, "personal", 1000),
+    ];
+    let plan = |all: &[advice::Candidate], goal| {
+        let p = advice::plan(all, goal);
+        (p.ids.join(" "), p.bytes, p.short)
+    };
+    assert_eq!(plan(&all, 8), ("safe".into(), 10, 0));
+    assert_eq!(plan(&all, 40), ("safe medium".into(), 40, 0));
+    assert_eq!(plan(&all, 100), ("safe medium small".into(), 45, 55), "never your own files");
+    all[0].open_app = Some("X".into());
+    assert_eq!(plan(&all, 8).0, "medium");
+}
+
+#[test]
+fn files_of_removed_apps_are_found_with_care() {
+    let h = home_for(Os::Mac);
+    for p in ["Caches/com.gone.app/x", "HTTPStorages/com.gone.app/x", "Caches/com.kept.updater/x", "Caches/com.apple.thing/x", "Caches/Homebrew/x", "Caches/com.recent.app/x"] {
+        let f = h.file(&format!("Library/{p}"), 9000);
+        if !p.contains("recent") {
+            h.age(&f, 200);
+        }
+    }
+    let look = |installed: &[String]| apps::orphans_beside(&h.env, installed, &Progress::default());
+    assert!(look(&[]).is_empty(), "no list of apps, no guesses");
+    let found = look(&["com.kept.app".into()]);
+    assert_eq!(found.iter().map(|o| (o.id.as_str(), o.paths.len())).collect::<Vec<_>>(), [("com.gone.app", 2)]);
+    let r = apps::remove_orphans(&h.env, found, &["com.gone.app".into(), "com.apple.thing".into()], None, false);
+    assert!(r.held > 0 && !h.path("Library/Caches/com.gone.app").exists() && h.path("Library/Caches/com.apple.thing/x").exists());
 }

@@ -1,15 +1,17 @@
 import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { call, type Found, type Report } from "../api";
+import { call, type Found, type Plan, type Report } from "../api";
 import { ago, count, size, sum } from "../format";
-import { Chevron, Empty, Finder, Footer, Head, Picker, Problem, SafetyTag, Tick, useProgress, useShared, Where, Working } from "../ui";
+import { Chevron, Empty, Finder, Footer, Goal, Head, Picker, Problem, SafetyTag, Tick, useProgress, useShared, Where, Working } from "../ui";
 import { GROUP_NAMES } from "./Overview";
 
 /** For each ticked rule: every path, or only some of them. */
 type Ticks = Map<string, Set<string>>;
 
 export function CleanPage() {
-  const { scan, scanning, scanError, rescan, remove } = useShared();
+  const { scan, scanning, scanError, rescan, remove, start, goal, setGoal } = useShared();
+  const [plan, setPlan] = useState<(Plan & { goal: number }) | null>(null);
+  const [planError, setPlanError] = useState("");
   const progress = useProgress("scan", scanning);
   const [ticks, setTicks] = useState<Ticks>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -19,7 +21,20 @@ export function CleanPage() {
   // Safe things start ticked. Everything else waits for a decision.
   useEffect(() => {
     setTicks(new Map((scan?.found ?? []).filter((f) => f.safety === "safe" && !f.open_app).map((f) => [f.id, new Set(f.items.map((i) => i.path))])));
+    setPlan(null);
   }, [scan]);
+  useEffect(() => {
+    if (!goal || !scan || scanning) return;
+    setGoal(0);
+    setPlanError("");
+    const found = scan.found.map(({ id, safety, group, kind, bytes, open_app }) => ({ id, safety, group, kind, bytes, open_app }));
+    call<Plan>("plan", { found, goal }).then((p) => {
+      setPlan({ ...p, goal });
+      setWords("");
+      setSafety("all");
+      setTicks(new Map(scan.found.filter((f) => p.ids.includes(f.id)).map((f) => [f.id, new Set(f.items.map((i) => i.path))])));
+    }, (e) => setPlanError(e.message));
+  }, [goal, scan, scanning]);
 
   const shown = useMemo(() => (scan?.found ?? []).filter((f) =>
     (safety === "all" || f.safety === safety) && `${f.name} ${f.what} ${f.id}`.toLowerCase().includes(words.toLowerCase())), [scan, safety, words]);
@@ -30,6 +45,8 @@ export function CleanPage() {
   };
   const picked = (scan?.found ?? []).filter((f) => ticks.has(f.id));
   const bytes = sum(picked, (f) => sum(f.items.filter((i) => ticks.get(f.id)!.has(i.path)), (i) => i.bytes));
+
+  const later = sum(scan?.found.filter((f) => plan?.ids.includes(f.id) && (f.safety !== "safe" || start.settings.removal === "hold")) ?? [], (f) => f.bytes);
 
   const go = () => remove({
     what: count(picked.length, "kind of file", "kinds of files"),
@@ -53,6 +70,17 @@ export function CleanPage() {
       {scanning && <Working label="Scanning" progress={progress} stop={() => call("cancel", { job: "scan" })} />}
       {scan && !scanning && (
         <>
+          <section className="panel pad ask">
+            <div role="status">
+              <h2>{!plan ? "Need a certain amount of space?" : plan.short ? `Only ${size(plan.bytes)} of ${size(plan.goal)} can go` : `A plan for ${size(plan.goal)}`}</h2>
+              <p className="dim">
+                {!plan ? "This ticks the gentlest things that add up to it. Your own files and the Trash are never part of a plan."
+                  : <>{plan.ids.length ? `${count(plan.ids.length, "kind of file", "kinds of files")} ticked below, ${size(plan.bytes)} in total. ` : ""}{later > 0 && start.settings.removal !== "delete" && `${size(later)} of it comes back after ${start.settings.hold_days} days, or straight away if you choose Delete now. `}{plan.short > 0 && "For the rest, look at AI storage, Large files and the Trash."}</>}
+              </p>
+            </div>
+            <Goal label="I need" action="Plan it" set={setGoal} />
+          </section>
+          {planError && <Problem>{planError}</Problem>}
           <div className="filters">
             <Finder value={words} set={setWords} label="Search" />
             <Picker label="Show" value={safety} set={setSafety} options={[["all", "Everything"], ["safe", "Safe only"], ["check", "Worth a check"], ["careful", "Yours to decide"]]} />

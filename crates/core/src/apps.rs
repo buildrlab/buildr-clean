@@ -97,6 +97,96 @@ fn leftovers(env: &Env, id: &str, progress: &Progress) -> Vec<Leftover> {
         .collect()
 }
 
+// ---- Files whose app is gone --------------------------------------------------------------
+
+/// Mac folders where apps put things named after their exact id, and that apps can make again.
+const APP_FOLDERS: [&str; 5] = ["Caches", "HTTPStorages", "WebKit", "Saved Application State", "Logs"];
+
+/// Files left by Mac apps that are no longer installed.
+pub fn orphans(env: &Env, progress: &Progress) -> Vec<Orphan> {
+    if env.os != Os::Mac {
+        return vec![];
+    }
+    let places = ["/Applications", "/System/Applications", "/System/Library/CoreServices", "/Library/PreferencePanes"].map(PathBuf::from);
+    orphans_beside(env, &installed_ids(&[&places[..], &[env.home.join("Applications")]].concat()), progress)
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Orphan {
+    pub id: String,
+    pub bytes: u64,
+    pub newest: u64,
+    pub paths: Vec<PathBuf>,
+}
+
+/// Ids of every app in these folders, and in folders inside them such as Utilities or Setapp.
+fn installed_ids(folders: &[PathBuf]) -> Vec<String> {
+    let list = |d: &Path| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+    let is_bundle = |p: &Path| p.join("Contents/Info.plist").is_file();
+    folders
+        .iter()
+        .flat_map(|f| list(f))
+        .flat_map(|p| if is_bundle(&p) { vec![p] } else { list(&p).into_iter().filter(|p| is_bundle(p)).collect() })
+        .filter_map(|p| plist::Value::from_file(p.join("Contents/Info.plist")).ok()?.into_dictionary()?.get("CFBundleIdentifier")?.as_string().map(str::to_lowercase))
+        .collect()
+}
+
+/// "com.example.app.helper" is made by "com.example".
+fn maker(id: &str) -> Option<String> {
+    let mut parts = id.split('.');
+    Some(format!("{}.{}", parts.next()?, parts.next()?).to_lowercase())
+}
+
+/// Anything whose maker still has an app here is left out, because updaters and helpers use ids of
+/// their own. So is anything touched in the last 90 days, in case its app lives somewhere unusual.
+pub fn orphans_beside(env: &Env, installed: &[String], progress: &Progress) -> Vec<Orphan> {
+    if installed.is_empty() {
+        return vec![]; // We could not see the apps, so we cannot say what is missing.
+    }
+    let settings = crate::settings::Settings::load(env);
+    let makers: std::collections::HashSet<String> = installed.iter().filter_map(|i| maker(i)).collect();
+    let domains = ["com", "org", "net", "io", "co", "app", "dev", "me", "de", "uk", "fr", "us", "eu", "ai", "tv", "ru", "jp", "cn"];
+    let mut out: Vec<Orphan> = vec![];
+    for path in APP_FOLDERS.iter().flat_map(|f| std::fs::read_dir(env.home.join("Library").join(f)).into_iter().flatten().flatten()).map(|e| e.path()) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let id = name.trim_end_matches(".savedState").trim_end_matches(".binarycookies").to_string();
+        let looks_like_id = valid_id(&id) && id.matches('.').count() >= 2 && domains.contains(&id.split('.').next().unwrap_or(""));
+        if !looks_like_id || id.starts_with("com.apple.") || id.starts_with("com.buildrlab.") || maker(&id).is_none_or(|m| makers.contains(&m)) {
+            continue;
+        }
+        if settings.excludes(&path) || guard::check(env, &path).is_err() {
+            continue;
+        }
+        let s = size(&path, progress);
+        match out.iter_mut().find(|o| o.id == id) {
+            Some(o) => {
+                o.bytes += s.bytes;
+                o.newest = o.newest.max(s.newest);
+                o.paths.push(path);
+            }
+            None => out.push(Orphan { id, bytes: s.bytes, newest: s.newest, paths: vec![path] }),
+        }
+    }
+    out.retain(|o| o.newest + 90 * 86400 < crate::env::now());
+    out.sort_by_key(|o| std::cmp::Reverse(o.bytes));
+    out
+}
+
+/// Removes leftovers by id. They are looked up again first.
+pub fn clean_orphans(env: &Env, ids: &[String], how: Option<How>, dry_run: bool) -> Report {
+    remove_orphans(env, orphans(env, &Progress::default()), ids, how, dry_run)
+}
+
+pub fn remove_orphans(env: &Env, found: Vec<Orphan>, ids: &[String], how: Option<How>, dry_run: bool) -> Report {
+    let how = How::choose(&crate::settings::Settings::load(env), how, false);
+    let targets = found
+        .into_iter()
+        .filter(|o| ids.contains(&o.id))
+        .flat_map(|o| o.paths.into_iter().map(move |path| Target { path, label: o.id.clone(), how, keep_dir: false }))
+        .collect();
+    remove::run(env, "Files from removed apps", targets, dry_run)
+}
+
 /// Uninstalls one app. On a Mac the app and its files are held, so it can be put back.
 /// On Windows this opens the app's own uninstaller.
 pub fn uninstall(env: &Env, id: &str, with_leftovers: bool, dry_run: bool) -> Result<Report> {
