@@ -74,7 +74,7 @@ The details, and the known limits, are in [docs/SAFETY.md](docs/SAFETY.md).
 
 ## What we leave out on purpose
 
-- **Registry cleaning.** [Microsoft does not support it](https://support.microsoft.com/en-us/topic/microsoft-support-policy-for-the-use-of-registry-cleaning-utilities-0485f4df-9520-3691-2461-7b0fd54e8b3a). It frees almost nothing and can break Windows.
+- **Registry cleaning.** [Microsoft does not support it](https://support.microsoft.com/kb/2563254). It frees almost nothing and can break Windows.
 - **Driver updates.** Windows Update and your computer's maker are safer sources.
 - **Secure wiping of single files.** Modern SSDs write to a new place each time, so overwriting a file does not reliably erase it. Use FileVault or BitLocker instead.
 - **Memory boosters.** Free memory is not faster memory.
