@@ -1,0 +1,88 @@
+<p align="center"><img src="brand/icon.svg" width="96" alt=""></p>
+<h1 align="center">buildr-clean</h1>
+<p align="center">Find and clear what is filling your Mac or Windows PC.<br>Free, open source, and nothing ever leaves your computer.</p>
+
+![Easy mode showing how much can be cleared](docs/screenshots/easy-2.png)
+
+buildr-clean explains every item in plain words before you clear it, lets you undo, and knows what AI models and coding agents leave on your disk.
+
+> **This is version 0.1.** The engine is tested on macOS and Windows on every change, but few people have used it on their own computers yet. Start with easy mode, or run the command line without `--yes` to preview.
+
+## Two modes
+
+**Easy** has one button. It ticks only things that are made again by themselves, such as browser caches and old logs. Documents, chats, history and passwords are never part of it.
+
+**Advanced** opens the full set of tools:
+
+| Tool | What it does |
+| --- | --- |
+| Clean | 92 kinds of clutter, each marked *Safe*, *Worth a check* or *Yours to decide*, down to the exact files |
+| AI storage | Every model and agent on your computer, with advice (see below) |
+| Disk map | A picture of your disk where bigger boxes take more space |
+| Large files | The biggest files, by age and kind |
+| Duplicates | Files with identical content. One copy is always kept |
+| Code projects | `node_modules`, `target`, virtual environments and other folders a build makes again |
+| Uninstall apps | On a Mac, the app and the files it would leave behind. On Windows, the app's own uninstaller |
+| Startup items | Switch off programs that start by themselves |
+| History and undo | Everything you cleared, and what can still be put back |
+
+There is also a regular clean, once a week or month, that clears only the safe items.
+
+## AI storage
+
+![The AI storage page](docs/screenshots/ai-storage.png)
+
+Local models and coding agents can quietly take more space than everything else. buildr-clean reads each tool's own storage format, so it can:
+
+- list models from Ollama, LM Studio, Hugging Face, GPT4All, Jan, ComfyUI and others, with the space you would really get back
+- spot the same model stored by two tools
+- flag models too big for your computer's memory
+- find what stopped downloads and removed models left behind
+- clear old sessions, logs and unused versions from Claude Code, Codex, Cursor, Windsurf, Gemini CLI and VS Code, without touching settings, sign-ins or project memory
+
+Ollama models share files. buildr-clean removes a shared file only when the last model using it goes.
+
+## Install
+
+Installers will be on the [releases page](https://github.com/buildrlab/buildr-clean/releases) once the first version is published. Until they are signed, macOS and Windows warn that the developer is unknown. You can also [build it yourself](CONTRIBUTING.md).
+
+On a Mac, allow **Full Disk Access** in System Settings, Privacy & Security, if you want Safari and the Trash included. Everything else works without it.
+
+## Command line
+
+```sh
+buildr-clean scan                      # what can be cleared
+buildr-clean clean                     # preview the safe items
+buildr-clean clean --yes               # clear them
+buildr-clean clean npm-cache --yes     # clear one thing
+buildr-clean ai                        # models and AI tools
+buildr-clean duplicates ~/Pictures
+buildr-clean undo <id>
+```
+
+Nothing is removed without `--yes`. Add `--json` for scripts.
+
+## How it keeps your files safe
+
+- Every removal passes [one guard](crates/core/src/guard.rs) that refuses keys, passwords, photo libraries, iCloud Drive, agent settings, Git history, system folders and your main folders, whatever a rule says.
+- Links are never followed.
+- Anything you might miss is held for 7 days and can be put back. You can change this.
+- Apps that are open are left alone.
+- There is no network code in the engine, no account and no tracking.
+
+The details, and the known limits, are in [docs/SAFETY.md](docs/SAFETY.md).
+
+## What we leave out on purpose
+
+- **Registry cleaning.** [Microsoft does not support it](https://support.microsoft.com/en-us/topic/microsoft-support-policy-for-the-use-of-registry-cleaning-utilities-0485f4df-9520-3691-2461-7b0fd54e8b3a). It frees almost nothing and can break Windows.
+- **Driver updates.** Windows Update and your computer's maker are safer sources.
+- **Secure wiping of single files.** Modern SSDs write to a new place each time, so overwriting a file does not reliably erase it. Use FileVault or BitLocker instead.
+- **Memory boosters.** Free memory is not faster memory.
+
+## Teach it about another app
+
+Rules are short text files, so you can add an app without writing code. See [docs/RULES.md](docs/RULES.md). New rules are very welcome.
+
+## Licence
+
+[MIT](LICENSE). Made by [BuildrLab](https://github.com/buildrlab). Not connected with CCleaner or any app named here.

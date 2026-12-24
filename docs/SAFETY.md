@@ -1,0 +1,35 @@
+# How buildr-clean keeps your files safe
+
+## One way out
+
+Everything is removed by [`remove.rs`](../crates/core/src/remove.rs), and it asks [`guard.rs`](../crates/core/src/guard.rs) first. The guard checks the path as written and the place it really leads to. It refuses:
+
+- your home folder, your main folders, and anything that contains them
+- SSH, cloud and Git credentials, keychains, mail, messages and calendars
+- iCloud Drive and other cloud storage folders in your Library, because deleting there deletes everywhere
+- photo, music, video and backup libraries
+- `.git` folders
+- settings, sign-ins, plugins, skills and memory of Claude Code and Codex
+- system folders, installed programs and other people's files, except named temporary folders
+- anything on your own "never touch" list
+
+The window and the command line send names and paths, but the engine looks everything up again before it acts. A path is cleaned only if its rule still finds it, a duplicate only if it is still identical to the copy being kept, and a project folder only if a file beside it proves a build can make it again.
+
+## Holding
+
+What rebuilds itself is deleted. Everything else is *held*: moved to a private folder on the same disk, which is instant. You can put it back until the time is up (7 days unless you change it). Then it is deleted the next time the app opens. Held files still use space until then, and the app says so.
+
+Emptying the Trash or Recycle Bin always deletes.
+
+## Known limits
+
+- **Sizes on a Mac can be too high.** APFS lets files share storage, and there is no cheap way to tell. Time Machine snapshots can also keep deleted files for up to a day.
+- **Hard links are not detected on Windows,** so pnpm folders can look bigger than the space they give back.
+- **An app opened during a cleanup** may notice missing cache files. We check for open apps just before cleaning, not throughout.
+- **Synced folders** (OneDrive, Dropbox, Google Drive) sync deletions to your other devices. The app warns you when a file you pick is in one.
+- **Some Windows items need administrator rights.** Without them they are skipped and reported.
+- **App Store apps** belong to the system on a Mac, so Finder has to remove them.
+
+## If something goes wrong
+
+Open History and undo first. Then please [open an issue](https://github.com/buildrlab/buildr-clean/issues). Losing something that should have been kept is the most serious kind of bug here.
