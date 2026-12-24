@@ -137,14 +137,19 @@ impl Env {
     pub fn expand(&self, pattern: &str) -> Vec<PathBuf> {
         let Some((base, rest)) = self.split(pattern) else { return vec![] };
         let full = format!("{}/{}", glob::Pattern::escape(&base.to_string_lossy()), rest);
-        let Ok(found) = glob::glob(&full) else { return vec![] };
+        let Ok(found) = glob::glob_with(&full, self.match_options()) else { return vec![] };
         found.flatten().filter(|p| !has_link_below(&base, p)).collect()
+    }
+
+    /// Mac and Windows disks treat "Setup.exe" and "setup.exe" as the same name.
+    fn match_options(&self) -> glob::MatchOptions {
+        glob::MatchOptions { case_sensitive: self.os == Os::Linux, require_literal_separator: true, require_literal_leading_dot: false }
     }
 
     pub fn matches(&self, pattern: &str, path: &Path) -> bool {
         self.split(pattern)
             .and_then(|(base, rest)| glob::Pattern::new(&format!("{}/{}", glob::Pattern::escape(&base.to_string_lossy()), rest)).ok())
-            .is_some_and(|p| p.matches_path_with(path, glob::MatchOptions { require_literal_separator: true, ..Default::default() }))
+            .is_some_and(|p| p.matches_path_with(path, self.match_options()))
     }
 }
 

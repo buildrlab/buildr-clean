@@ -158,7 +158,7 @@ min_age_days = 30
 what = "Setup files you downloaded more than a month ago. Most are finished with once the app is installed."
 after = "You would download the installer again if you ever need it."
 mac = ["~/Downloads/*.dmg", "~/Downloads/*.pkg", "~/Downloads/*.xip"]
-windows = ["~/Downloads/*.msi", "~/Downloads/*setup*.exe", "~/Downloads/*Setup*.exe", "~/Downloads/*installer*.exe", "~/Downloads/*Installer*.exe"]
+windows = ["~/Downloads/*.msi", "~/Downloads/*setup*.exe", "~/Downloads/*installer*.exe"]
 linux = ["~/Downloads/*.deb", "~/Downloads/*.rpm", "~/Downloads/*.AppImage"]
 
 [[rule]]

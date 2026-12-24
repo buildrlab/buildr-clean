@@ -182,6 +182,14 @@ fn recent_files_are_left_alone() {
 }
 
 #[test]
+fn installers_are_found_however_they_are_written() {
+    let h = home_for(Os::Windows);
+    let f = h.file("Downloads/ChromeSetup.exe", 9000);
+    h.age(&f, 60);
+    assert_eq!(h.scan("old-installers").unwrap().items.len(), 1);
+}
+
+#[test]
 fn exclusions_win_over_everything() {
     let h = home();
     let f = h.file(&format!("{}/deep/a", h.npm()), 5000);
@@ -567,7 +575,8 @@ fn the_api_answers() {
     let h = home();
     h.file(&format!("{}/a", h.npm()), 50_000);
     let call = |c: &str, a: serde_json::Value| api::call(&h.env, c, a);
-    assert!(call("start", serde_json::json!({})).unwrap()["disks"].is_array());
+    let start = call("start", serde_json::json!({})).unwrap();
+    assert!(start["disks"].as_array().unwrap().iter().any(|d| d["main"] == true), "the main disk is known: {start}");
     let scan = call("scan", serde_json::json!({})).unwrap();
     assert!(scan["found"].as_array().unwrap().iter().any(|f| f["id"] == "npm-cache"));
     let r = call("clean", serde_json::json!({ "picks": [{ "id": "npm-cache" }], "dry_run": true })).unwrap();
