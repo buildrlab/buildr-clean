@@ -3,8 +3,9 @@
 use crate::measure::Progress;
 use crate::remove::How;
 use crate::rules::Pick;
+use crate::schedule::Every;
 use crate::settings::Settings;
-use crate::{advice, ai, apps, finder, guard, remove, rules, schedule, startup, Env, Os, Result};
+use crate::{advice, ai, apps, finder, guard, histories, remove, rules, schedule, startup, updates, worktrees, Env, Os, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -61,7 +62,7 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
                 "settings": Settings::load(env),
                 "held": remove::held(env).iter().map(|h| h.bytes).sum::<u64>(),
                 "full_access": full_disk_access(env),
-                "schedule": schedule::get(env),
+                "schedule": schedule::get(env, schedule::CLEAN),
                 "rule_problems": rules::load(env).1,
                 "purged": purged,
             }))
@@ -110,6 +111,10 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "apps" => started(env, &|env, p| out(apps::list(env, p))),
         "orphans" => started(env, &|env, p| out(apps::orphans(env, p))),
         "clean_orphans" => out(apps::clean_orphans(env, &read::<Vec<String>>(&args, "ids")?, o.how, o.dry_run)),
+        "worktrees" => started(env, &|env, p| out(worktrees::list(env, o.root.clone(), p)?)),
+        "clean_worktrees" => out(worktrees::clean(env, &read::<Vec<PathBuf>>(&args, "paths")?, o.how, o.dry_run)),
+        "packages" => started(env, &|env, p| out(rules::packages(env, p))),
+        "updates" => started(env, &|env, p| out(updates::list(env, p))),
         "plan" => out(advice::plan(&read::<Vec<advice::Candidate>>(&args, "found")?, read(&args, "goal")?)),
         "uninstall" => out(apps::uninstall(env, &read::<String>(&args, "id")?, read(&args, "leftovers").unwrap_or(false), o.dry_run)?),
         "startup" => out(startup::list(env)),
@@ -120,8 +125,15 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "save_settings" => out(read::<Settings>(&args, "settings")?.save(env)?),
         "schedule" => {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            out(schedule::set(env, read(&args, "every")?, &exe)?)
+            out(schedule::set(env, schedule::CLEAN, read(&args, "every")?, &exe)?)
         }
+        "warn_below" => {
+            let gb: u64 = read(&args, "gb")?;
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            schedule::set(env, schedule::WATCH, if gb == 0 { Every::Never } else { Every::Day }, &exe)?;
+            out(Settings { warn_below_gb: gb, ..Settings::load(env) }.save(env)?)
+        }
+        "histories" => started(env, &|env, p| out(histories::list(env, o.root.clone(), 50_000_000, p)?)),
         _ => Err(format!("Unknown command: {command}")),
     }
 }

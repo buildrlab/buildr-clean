@@ -1,7 +1,8 @@
 // Fills a throwaway home folder with believable clutter, for tests and screenshots.
 // Usage: node e2e/seed.mjs <empty folder> [size multiplier]
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export function seed(home, scale = 1) {
@@ -33,6 +34,31 @@ export function seed(home, scale = 1) {
     file(`code/${name}/package.json`, 0, days, "{}");
     file(`code/${name}/node_modules/lib/index.js`, mb, days);
   }
+  file(".m2/repository/org/spring/lib/1.0/lib.jar", 34);
+  file(".m2/repository/org/spring/lib/1.0/_remote.repositories", 0, 0, "lib.jar>central=\n");
+  // A project with worktrees that agents left behind
+  const shop = join(home, "code/shop");
+  const git = (...args) => execFileSync("git", ["-C", shop, "-c", "user.name=Sam", "-c", "user.email=sam@example.com", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  file("code/shop/.gitignore", 0, 0, "node_modules\n.env\n.claude/worktrees\n");
+  git("init", "-q", "-b", "main");
+  git("add", ".");
+  git("commit", "-qm", "First version");
+  const ageAll = (dir, t) => readdirSync(dir, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? ageAll(join(dir, e.name), t) : utimesSync(join(dir, e.name), t, t)));
+  for (const [name, mb, days] of [["fix-cart", 29, 24], ["new-checkout", 31, 12]]) {
+    const path = `code/shop/.claude/worktrees/${name}`;
+    git("worktree", "add", "-q", "-b", `worktree-${name}`, join(home, path));
+    file(`${path}/node_modules/lib/index.js`, mb);
+    if (name === "fix-cart") file(`${path}/.env`, 0, 0, "KEY=example");
+    else file(`${path}/package.json`, 0, 0, '{ "name": "shop" }');
+    for (const dir of [path, `code/shop/.git/worktrees/${name}`]) ageAll(join(home, dir), Date.now() / 1000 - days * 86400);
+  }
+  // Something large that was staged and then dropped, which git keeps as a loose piece
+  writeFileSync(join(home, "code/website/video.bin"), randomBytes(52e6));
+  const site = ["-C", join(home, "code/website")];
+  execFileSync("git", [...site, "init", "-q"]);
+  execFileSync("git", [...site, "-c", "core.looseCompression=0", "add", "video.bin"]);
+  execFileSync("git", [...site, "rm", "-q", "--cached", "video.bin"]);
+  rmSync(join(home, "code/website/video.bin"));
   // AI tools
   const ollama = (name, tag, char, mb, days) => {
     const digest = char.repeat(64);

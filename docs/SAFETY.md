@@ -21,6 +21,12 @@ What rebuilds itself is deleted. Everything else is *held*: moved to a private f
 
 Emptying the Trash or Recycle Bin always deletes.
 
+## Worktrees
+
+A git worktree can hold the only copy of some work, so the engine asks git before it offers one, and again just before removing it. It keeps a worktree when there are changes or new files that are not committed, commits that are on no remote and not in the main checkout, a lock, an unfinished merge or rebase, submodules, or any use in the last day. It also keeps one when git is missing or the project is gone, because then nobody can check. Files that git ignores, such as `.env`, are named before you confirm.
+
+Git runs read-only for this, with the project's own hooks and file watcher switched off.
+
 ## Known limits
 
 - Files from removed Mac apps are found by the id in their name. An app that lives outside the Applications folders looks removed, so only caches and logs untouched for 90 days are listed, nothing starts ticked, and they are held unless you choose otherwise.

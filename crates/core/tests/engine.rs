@@ -4,7 +4,7 @@ use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{self, How, Target};
 use buildr_clean_core::rules::{self, Pick, Safety};
 use buildr_clean_core::settings::Settings;
-use buildr_clean_core::{advice, ai, api, apps, finder, guard, Env, Os};
+use buildr_clean_core::{advice, ai, api, apps, finder, guard, histories, space, updates, worktrees, Env, Os};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -626,4 +626,198 @@ fn files_of_removed_apps_are_found_with_care() {
     assert_eq!(found.iter().map(|o| (o.id.as_str(), o.paths.len())).collect::<Vec<_>>(), [("com.gone.app", 2)]);
     let r = apps::remove_orphans(&h.env, found, &["com.gone.app".into(), "com.apple.thing".into()], None, false);
     assert!(r.held > 0 && !h.path("Library/Caches/com.gone.app").exists() && h.path("Library/Caches/com.apple.thing/x").exists());
+}
+
+#[test]
+fn nothing_on_a_mac_is_counted_twice() {
+    let all = rules::load(&home_for(Os::Mac).env).0;
+    let rest = all.iter().find(|r| r.id == "mac-app-caches").unwrap();
+    for r in all.iter().filter(|r| r.id != rest.id) {
+        for name in r.mac.iter().filter_map(|p| p.strip_prefix("~/Library/Caches/")?.split('/').next()) {
+            let covered = rest.exclude.iter().any(|x| glob::Pattern::new(x).unwrap().matches(&format!("~/Library/Caches/{name}")));
+            assert!(covered, "{}: add {name} to the exclude list of mac-app-caches", r.id);
+        }
+    }
+}
+
+// ---- Package managers and worktrees --------------------------------------------------------
+
+#[test]
+fn maven_libraries_built_here_are_kept() {
+    let h = home();
+    let lib = |path: &str, note: Option<&str>| {
+        let jar = h.file(&format!(".m2/repository/{path}/lib.jar"), 9000);
+        if let Some(n) = note {
+            h.write(&format!(".m2/repository/{path}/_remote.repositories"), n.as_bytes());
+        }
+        jar
+    };
+    let far = lib("org/far/1.0", Some("#NOTE\nlib.jar>central=\n"));
+    let near = lib("org/near/1.0", Some("lib.jar>=\n"));
+    let both = lib("org/both/1.0", Some("lib.jar>central=\nlib.jar>=\n"));
+    let unknown = lib("org/unknown/1.0", None);
+    let gradle = lib("org/gradle/1.0", Some("lib.jar>central=\n"));
+    h.write(".m2/repository/org/gradle/maven-metadata-local.xml", b"<metadata/>");
+    h.write(".m2/settings.xml", b"<settings/>");
+    let r = h.clean("maven-repository", Some(How::Delete));
+    assert!(r.freed > 0 && !far.exists());
+    for kept in [near, both, unknown, gradle, h.path(".m2/settings.xml")] {
+        assert!(kept.exists(), "{}", kept.display());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn read_only_go_modules_can_be_removed() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = home();
+    h.file("go/pkg/mod/example.com/lib@v1.0.0/lib.go", 9000);
+    fs::set_permissions(h.path("go/pkg/mod/example.com/lib@v1.0.0"), fs::Permissions::from_mode(0o555)).unwrap();
+    let r = h.clean("go-modules", Some(How::Delete));
+    assert_eq!((r.problem_count, h.path("go/pkg/mod").exists()), (0, false));
+}
+
+#[test]
+fn build_folders_of_many_languages_need_proof() {
+    let h = home();
+    let cases = [
+        ("elixir", "mix.exs", "deps/x"), ("haskell", "stack.yaml", ".stack-work/x"), ("zig", "build.zig", ".zig-cache/x"), ("php", "composer.json", "vendor/composer/installed.json"),
+        ("ruby", "Gemfile", "vendor/bundle/x"), ("fsharp", "app.fsproj", "obj/x"), ("swift", "Package.swift", ".build/x"), ("scala", "build.sbt", "target/x"),
+        ("ocaml", "dune-project", "_build/x"), ("godot", "project.godot", ".godot/x"), ("cpp", "CMakeLists.txt", "build/CMakeCache.txt"),
+    ];
+    for (name, proof, made) in cases {
+        h.file(&format!("code/{name}/{made}"), 9000);
+        assert!(finder::projects(&h.env, Some(h.path("code").join(name)), &Progress::default()).unwrap().is_empty(), "{name} without {proof}");
+        h.write(&format!("code/{name}/{proof}"), b"x");
+        assert_eq!(finder::projects(&h.env, Some(h.path("code").join(name)), &Progress::default()).unwrap().len(), 1, "{name}");
+    }
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=Sam", "-c", "user.email=sam@example.com", "-c", "commit.gpgsign=false"]).args(args).output().unwrap();
+    assert!(ok.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&ok.stderr));
+}
+
+#[test]
+fn only_worktrees_with_nothing_to_lose_can_go() {
+    let mut h = home();
+    // The real PATH, so that git is found.
+    h.env.vars.insert("PATH".into(), std::env::var("PATH").unwrap());
+    let app = h.path("code/app");
+    h.write("code/app/a.txt", b"one");
+    h.write("code/app/.gitignore", b".env\nnode_modules\n.claude/worktrees\n");
+    h.write("code/app/package.json", b"{}");
+    git(&app, &["init", "-q", "-b", "main"]);
+    git(&app, &["add", "."]);
+    git(&app, &["commit", "-qm", "first"]);
+    let tree = |name: &str| h.path("code/app/.claude/worktrees").join(name);
+    for name in ["clean", "changed", "new-file", "commit", "detached", "locked", "today"] {
+        git(&app, &["worktree", "add", "-q", "-b", &format!("worktree-{name}"), tree(name).to_str().unwrap()]);
+    }
+    fs::write(tree("clean").join(".env"), "KEY=1").unwrap();
+    fs::create_dir(tree("clean").join("node_modules")).unwrap();
+    fs::write(tree("clean").join("node_modules/x.js"), [7u8; 9000]).unwrap();
+    fs::write(tree("changed").join("a.txt"), "two!").unwrap();
+    fs::write(tree("new-file").join("b.txt"), "mine").unwrap();
+    for name in ["commit", "detached"] {
+        if name == "detached" {
+            git(&tree(name), &["checkout", "-q", "--detach"]);
+        }
+        fs::write(tree(name).join("c.txt"), "work").unwrap();
+        git(&tree(name), &["add", "."]);
+        git(&tree(name), &["commit", "-qm", "work"]);
+    }
+    git(&app, &["worktree", "lock", tree("locked").to_str().unwrap()]);
+    // Everything but one was last used long ago.
+    fn age_all(dir: &Path) {
+        for e in fs::read_dir(dir).unwrap().flatten() {
+            if e.path().is_dir() {
+                age_all(&e.path());
+            } else if let Ok(f) = fs::OpenOptions::new().write(true).open(e.path()) {
+                f.set_modified(SystemTime::now() - Duration::from_secs(9 * 86400)).unwrap();
+            }
+        }
+    }
+    for name in ["clean", "changed", "new-file", "commit", "detached", "locked"] {
+        age_all(&tree(name));
+        age_all(&app.join(".git/worktrees").join(name));
+    }
+    let found = worktrees::list(&h.env, None, &Progress::default()).unwrap();
+    let why: HashMap<String, Option<String>> = found.iter().map(|w| (w.path.file_name().unwrap().to_string_lossy().to_string(), w.keep.clone())).collect();
+    assert_eq!(found.len(), 7, "{why:?}");
+    assert_eq!(why["clean"], None);
+    for (name, part) in [("changed", "1 change is not committed"), ("new-file", "not committed"), ("commit", "1 commit is not pushed"), ("detached", "1 commit is not pushed"), ("locked", "Locked"), ("today", "last day")] {
+        assert!(why[name].as_deref().unwrap().contains(part), "{name}: {why:?}");
+    }
+    let clean = &found[0];
+    assert_eq!((clean.agent, clean.project.as_str(), clean.ignored.clone()), (Some("Claude Code"), "app", vec![".env".to_string()]));
+
+    // Asking for all of them, and for the project itself, removes just the one.
+    let mut all: Vec<PathBuf> = found.iter().map(|w| w.path.clone()).collect();
+    all.push(app.clone());
+    let r = worktrees::clean(&h.env, &all, Some(How::Hold), false);
+    assert_eq!((r.items.len(), r.problem_count), (1, 7), "{:?}", r.problems);
+    assert!(!tree("clean").exists() && tree("changed").join("a.txt").exists() && app.join(".git").exists());
+    assert_eq!(remove::restore(&h.env, &r.id).unwrap().restored, 1);
+    git(&tree("clean"), &["status"]);
+
+    // Without the project there is nobody to ask, so it stays.
+    fs::rename(app.join(".git"), app.join("gone")).unwrap();
+    assert_eq!(worktrees::clean(&h.env, &[tree("clean")], None, false).items.len(), 0);
+}
+
+#[test]
+fn package_managers_are_understood() {
+    let line = |u: &[updates::Update]| u.iter().map(|u| format!("{} {}>{} {}", u.name, u.from, u.to, u.command.as_deref().unwrap_or("-"))).collect::<Vec<_>>();
+    let brew = r#"{"formulae":[{"name":"wget","installed_versions":["1.24","1.25"],"current_version":"1.26","pinned":false},{"name":"node","installed_versions":["22"],"current_version":"26","pinned":true}],
+        "casks":[{"name":"firefox","installed_versions":["140"],"current_version":"141"},{"name":"x; rm -rf ~","installed_versions":"1","current_version":"2"}]}"#;
+    assert_eq!(line(&updates::read_brew(brew).unwrap()), ["firefox 140>141 brew upgrade --cask firefox", "x; rm -rf ~ 1>2 -", "wget 1.25>1.26 brew upgrade wget", "node 22>26 -"]);
+    assert!(updates::read_brew("Error: broken").is_err());
+    assert_eq!(line(&updates::read_choco("Chocolatey v2.4\r\ngit|2.50|2.51|false\r\nsame|1|1|false\r\n").unwrap()), ["git 2.50>2.51 choco upgrade git -y"]);
+    let winget = "\r   - \r   \\ \rName            Id              Version Available\r\n--------------------------------------------------\r\nMozilla Firefox Mozilla.Firefox 140.0   141.0\r\nGit             Git.Git         2.50    2.51\r\n2 upgrades available.\r\n";
+    assert_eq!(line(&updates::read_winget(winget).unwrap()), ["Mozilla Firefox 140.0>141.0 winget upgrade --id Mozilla.Firefox --exact", "Git 2.50>2.51 winget upgrade --id Git.Git --exact"]);
+    assert!(updates::read_winget("No installed package found matching input criteria.").unwrap().is_empty());
+    let npm = r#"{"@anthropic-ai/claude-code":{"current":"2.1.0","wanted":"2.1.0","latest":"2.2.0"},"same":{"current":"v1.28.1","latest":"1.28.1"}}"#;
+    assert_eq!(line(&updates::read_npm(npm).unwrap()), ["@anthropic-ai/claude-code 2.1.0>2.2.0 npm install -g @anthropic-ai/claude-code@latest"]);
+    assert!(updates::read_npm("").unwrap().is_empty());
+}
+
+#[test]
+fn it_says_when_the_disk_will_be_full() {
+    let points = |days: &[u64], per_day: i64| -> Vec<space::Point> {
+        days.iter().map(|d| space::Point { time: 2_000_000_000 + d * 86400, free: (100_000_000_000 - per_day * *d as i64) as u64 }).collect()
+    };
+    let gb = 1_000_000_000;
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], 5 * gb)), Some(10));
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], 0)), None, "steady");
+    assert_eq!(space::days_left(&points(&[0, 2, 4, 6, 10], -gb)), None, "getting emptier");
+    assert_eq!(space::days_left(&points(&[0, 1, 2, 3, 4], 5 * gb)), None, "too early to tell");
+    assert_eq!(space::days_left(&points(&[0, 10], 5 * gb)), None, "too few");
+    assert_eq!(space::days_left(&[]), None);
+}
+
+#[test]
+fn space_warnings_are_opt_in_and_rare() {
+    let h = home();
+    assert!(space::warning(&h.env, 0, None).is_none(), "off until asked for");
+    Settings { warn_below_gb: 25, ..Default::default() }.save(&h.env).unwrap();
+    assert!(space::warning(&h.env, 30_000_000_000, None).is_none());
+    assert!(space::warning(&h.env, 8_000_000_000, None).unwrap().0.contains("8.0 GB"));
+    assert!(space::warning(&h.env, 7_000_000_000, None).is_none(), "said already");
+}
+
+#[test]
+fn loose_git_history_is_found_and_left_alone() {
+    let mut h = home();
+    h.env.vars.insert("PATH".into(), std::env::var("PATH").unwrap());
+    let app = h.path("code/my app");
+    // Random enough that git cannot squeeze it.
+    let noise: Vec<u8> = (0..300_000u64).map(|i| (i.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 29) as u8 ^ ((i * i) >> 7) as u8).collect();
+    h.write("code/my app/noise.bin", &noise);
+    git(&app, &["init", "-q"]);
+    git(&app, &["add", "."]);
+    let found = histories::list(&h.env, None, 1000, &Progress::default()).unwrap();
+    assert_eq!(found.len(), 1);
+    assert!(found[0].loose > 1000 && found[0].command.as_deref().unwrap().ends_with("my app\" gc"));
+    assert!(histories::list(&h.env, None, 1 << 30, &Progress::default()).unwrap().is_empty());
 }

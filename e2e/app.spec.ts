@@ -83,6 +83,27 @@ test("a Mac shows files from removed apps", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("files from 1 removed app");
 });
 
+test("worktrees with unsaved work cannot be removed", async ({ page }) => {
+  await advanced(page, "Worktrees");
+  await expect(page.getByRole("checkbox", { name: /new-checkout/ })).toBeDisabled();
+  await expect(page.getByText("1 change is not committed")).toBeVisible();
+  await page.getByRole("checkbox", { name: /fix-cart/ }).check();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(".env");
+  await page.getByRole("dialog").getByRole("button", { name: /^Remove/ }).click();
+  await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
+  expect(has("code/shop/.claude/worktrees/fix-cart")).toBe(false);
+  await page.getByRole("dialog").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Put back" })).toBeVisible();
+  expect(has("code/shop/.claude/worktrees/fix-cart/.env")).toBe(true);
+});
+
+test("a loose Git history comes with the command that tidies it", async ({ page }) => {
+  await advanced(page, "Code and packages");
+  await expect(page.getByRole("heading", { name: /^Git histories to tidy/ })).toBeVisible();
+  await expect(page.getByText(/^git -C ".*website" gc$/)).toBeVisible();
+});
+
 test("AI storage lists models, spots a copy and removes one", async ({ page }) => {
   await advanced(page, "AI storage");
   await expect(page.getByText("llama3.3:70b")).toBeVisible();
@@ -109,7 +130,7 @@ test("every tool opens without errors", async ({ page }) => {
   await advanced(page, "Overview");
   await expect(page.getByRole("heading", { name: "What you could clear" })).toBeVisible();
   const tools = page.getByRole("navigation", { name: "Tools" });
-  for (const [tool, text] of [["Disk map", "Home"], ["Large files", "wedding-final.mov"], ["Code projects", "node_modules"], ["Uninstall apps", "No apps found"], ["Startup items", "Nothing starts by itself"], ["Settings", "Never touch these"]]) {
+  for (const [tool, text] of [["Disk map", "Home"], ["Large files", "wedding-final.mov"], ["Code and packages", "node_modules"], ["Worktrees", "fix-cart"], ["App updates", "Check for updates"], ["Uninstall apps", "No apps found"], ["Startup items", "Nothing starts by itself"], ["Settings", "Never touch these"]]) {
     await tools.getByRole("button", { name: tool }).click();
     await expect(page.locator("main").getByText(text).first()).toBeVisible();
   }

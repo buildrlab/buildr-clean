@@ -1,4 +1,4 @@
-import { Brain, Clock, Copy, FileSearch, FolderCode, LayoutGrid, Map as MapIcon, Package, Power, Settings2, Sparkles } from "lucide-react";
+import { ArrowUpCircle, Brain, Clock, Copy, FileSearch, FolderCode, GitBranch, LayoutGrid, Map as MapIcon, Package, Power, Settings2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, type Page, type Scan, type Settings, type Start } from "./api";
 import { Easy } from "./Easy";
@@ -15,6 +15,8 @@ import { OverviewPage } from "./pages/Overview";
 import { ProjectsPage } from "./pages/Projects";
 import { SettingsPage } from "./pages/Settings";
 import { StartupPage } from "./pages/Startup";
+import { UpdatesPage } from "./pages/Updates";
+import { WorktreesPage } from "./pages/Worktrees";
 import { type Ask, Problem, RemoveDialog, type Shared, SharedContext } from "./ui";
 
 const PAGES: [Page, string, typeof Brain, () => React.ReactNode][] = [
@@ -24,8 +26,10 @@ const PAGES: [Page, string, typeof Brain, () => React.ReactNode][] = [
   ["map", "Disk map", MapIcon, MapPage],
   ["large", "Large files", FileSearch, LargePage],
   ["duplicates", "Duplicates", Copy, DuplicatesPage],
-  ["projects", "Code projects", FolderCode, ProjectsPage],
+  ["projects", "Code and packages", FolderCode, ProjectsPage],
+  ["worktrees", "Worktrees", GitBranch, WorktreesPage],
   ["apps", "Uninstall apps", Package, AppsPage],
+  ["updates", "App updates", ArrowUpCircle, UpdatesPage],
   ["startup", "Startup items", Power, StartupPage],
   ["history", "History and undo", Clock, HistoryPage],
   ["settings", "Settings", Settings2, SettingsPage],

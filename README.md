@@ -6,7 +6,7 @@
 
 buildr-clean explains every item in plain words before you clear it, lets you undo, and knows what AI models and coding agents leave on your disk.
 
-> **This is version 0.1, and it has not run on a real Mac or Windows PC yet.** It has been tested on Linux and, for the engine, under Windows emulation. Do not clean a computer you care about with it until this note is gone. To look without changing anything, run the command line without `--yes`.
+> **This is an early version (0.1).** On every change, GitHub installs it on a real Mac and a real Windows machine, opens it and runs a scan, and tests cleaning and undo there on throwaway folders. Nobody has used it day to day yet, so look through the list before you clear anything you care about. To look without changing anything, run the command line without `--yes`.
 
 ## Two modes
 
@@ -16,17 +16,19 @@ buildr-clean explains every item in plain words before you clear it, lets you un
 
 | Tool | What it does |
 | --- | --- |
-| Clean | 99 kinds of clutter, each marked *Safe*, *Worth a check* or *Yours to decide*, down to the exact files. Say "I need 20 GB" and it plans the gentlest way there |
+| Clean | 155 kinds of clutter, each marked *Safe*, *Worth a check* or *Yours to decide*, down to the exact files. Say "I need 20 GB" and it plans the gentlest way there |
 | AI storage | Every model and agent on your computer, with advice (see below) |
 | Disk map | A picture of your disk where bigger boxes take more space |
 | Large files | The biggest files, by age and kind |
 | Duplicates | Files with identical content. One copy is always kept |
-| Code projects | `node_modules`, `target`, virtual environments and other folders a build makes again |
+| Code and packages | The shared folders of npm, Maven, Cargo, pip, Go, NuGet and over 30 others, and `node_modules`, `target` and other folders a build makes again |
+| Worktrees | Project copies left behind by coding agents, and which of them hold unsaved work |
+| App updates | Apps with a newer version in Homebrew, Chocolatey, winget or npm, with the command to update them |
 | Uninstall apps | On a Mac, the app and the files it would leave behind, plus files from apps you already removed. On Windows, the app's own uninstaller |
 | Startup items | Switch off programs that start by themselves |
 | History and undo | Everything you cleared, and what can still be put back |
 
-There is also a regular clean, once a week or month, that clears only the safe items.
+Two things can run while the app is closed, if you switch them on: a regular clean of the safe items, and a warning when free space drops below the amount you choose or your disk could be full within two weeks.
 
 ## AI storage
 
@@ -41,6 +43,16 @@ Local models and coding agents can quietly take more space than everything else.
 - clear old sessions, logs and unused versions from Claude Code, Codex, Cursor, Windsurf, Gemini CLI and VS Code, without touching settings, sign-ins or project memory
 
 Ollama models share files. buildr-clean removes a shared file only when the last model using it goes.
+
+## Made for how people build software now
+
+![Worktrees left by coding agents](docs/screenshots/worktrees.png)
+
+- **Languages:** JavaScript, TypeScript, Python, Java, Kotlin, Scala, Clojure, Go, Rust, C, C++, C#, F#, Swift, Objective-C, Dart, PHP, Ruby, Elixir, Erlang, Haskell, OCaml, Elm, PureScript, Gleam, Zig, Nim, Crystal, D, Julia, R, Perl, Lua, Lisp and Solidity, plus Unity, Unreal and Godot projects. One missing? [Adding a rule](docs/RULES.md) takes a few lines.
+- **Worktrees:** buildr-clean asks git about each one. It refuses to remove a worktree with uncommitted changes, commits that are not pushed or merged, a lock, or any use in the last day.
+- **Maven:** libraries you built yourself sit next to downloaded ones in `.m2`, and may exist nowhere else. Only the downloaded ones are cleared.
+- **Git histories:** finds projects with a lot of loose Git history and gives you the command that tidies it. buildr-clean never changes a Git history itself.
+- **Old versions:** Node.js, Python, Java, Ruby, Rust and Flutter versions are listed one by one, and never ticked for you.
 
 ## Install
 
@@ -58,6 +70,8 @@ buildr-clean clean npm-cache --yes     # clear one thing
 buildr-clean free 20                   # plan the gentlest way to free 20 GB
 buildr-clean ai                        # models and AI tools
 buildr-clean duplicates ~/Pictures
+buildr-clean worktrees                 # which ones are safe to remove
+buildr-clean updates                   # what Homebrew, winget and others can update
 buildr-clean undo <id>
 ```
 
@@ -69,7 +83,7 @@ Nothing is removed without `--yes`. Add `--json` for scripts.
 - Links are never followed.
 - Anything you might miss is held for 7 days and can be put back. You can change this.
 - Apps that are open are left alone.
-- There is no network code in the engine, no account and no tracking.
+- There is no network code in the engine, no account and no tracking. App updates asks your own package managers, which go online, and only when you press the button.
 
 The details, and the known limits, are in [docs/SAFETY.md](docs/SAFETY.md).
 
