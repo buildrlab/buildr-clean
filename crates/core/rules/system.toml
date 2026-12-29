@@ -126,6 +126,11 @@ exclude = [
   "~/Library/Caches/ms-playwright*", "~/Library/Caches/Google", "~/Library/Caches/Firefox", "~/Library/Caches/Microsoft Edge",
   "~/Library/Caches/BraveSoftware", "~/Library/Caches/com.spotify.client", "~/Library/Caches/pypoetry", "~/Library/Caches/org.swift.swiftpm",
   "~/Library/Caches/JetBrains", "~/Library/Caches/Arc", "~/Library/Caches/node-gyp", "~/Library/Caches/pnpm", "~/Library/Caches/deno",
+  "~/Library/Caches/Coursier", "~/Library/Caches/Cypress", "~/Library/Caches/Mozilla.sccache", "~/Library/Caches/Vivaldi", "~/Library/Caches/bazelisk",
+  "~/Library/Caches/black", "~/Library/Caches/ccache", "~/Library/Caches/composer", "~/Library/Caches/electron", "~/Library/Caches/electron-builder",
+  "~/Library/Caches/golangci-lint", "~/Library/Caches/gopls", "~/Library/Caches/hatch", "~/Library/Caches/helm", "~/Library/Caches/mise",
+  "~/Library/Caches/org.R-project.R", "~/Library/Caches/org.carthage.CarthageKit", "~/Library/Caches/pdm", "~/Library/Caches/pipenv", "~/Library/Caches/pylint",
+  "~/Library/Caches/trivy", "~/Library/Caches/typescript",
 ]
 
 [[rule]]

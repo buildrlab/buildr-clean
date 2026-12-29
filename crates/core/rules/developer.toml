@@ -2,6 +2,7 @@
 
 [[rule]]
 id = "npm-cache"
+manager = "npm"
 name = "npm cache"
 group = "developer"
 safety = "safe"
@@ -24,6 +25,7 @@ linux = ["~/.npm/_logs/*"]
 
 [[rule]]
 id = "yarn-cache"
+manager = "Yarn"
 name = "Yarn cache"
 group = "developer"
 safety = "safe"
@@ -35,6 +37,7 @@ linux = ["~/.cache/yarn", "~/.yarn/berry/cache"]
 
 [[rule]]
 id = "pnpm-store"
+manager = "pnpm"
 name = "pnpm store"
 group = "developer"
 safety = "check"
@@ -46,6 +49,7 @@ linux = ["~/.local/share/pnpm/store"]
 
 [[rule]]
 id = "bun-cache"
+manager = "Bun"
 name = "Bun cache"
 group = "developer"
 safety = "safe"
@@ -57,6 +61,7 @@ linux = ["~/.bun/install/cache"]
 
 [[rule]]
 id = "pip-cache"
+manager = "pip"
 name = "pip cache"
 group = "developer"
 safety = "safe"
@@ -68,6 +73,7 @@ linux = ["~/.cache/pip"]
 
 [[rule]]
 id = "uv-cache"
+manager = "uv"
 name = "uv cache"
 group = "developer"
 safety = "safe"
@@ -79,6 +85,7 @@ linux = ["~/.cache/uv"]
 
 [[rule]]
 id = "poetry-cache"
+manager = "Poetry"
 name = "Poetry cache"
 group = "developer"
 safety = "safe"
@@ -90,6 +97,7 @@ linux = ["~/.cache/pypoetry/cache", "~/.cache/pypoetry/artifacts"]
 
 [[rule]]
 id = "conda-pkgs"
+manager = "Conda"
 name = "Conda package archives"
 group = "developer"
 safety = "safe"
@@ -101,6 +109,7 @@ linux = ["~/miniconda3/pkgs/*.conda", "~/miniconda3/pkgs/*.tar.bz2", "~/anaconda
 
 [[rule]]
 id = "cargo-cache"
+manager = "Cargo"
 name = "Cargo downloads"
 group = "developer"
 safety = "safe"
@@ -123,6 +132,7 @@ linux = ["~/.cache/go-build"]
 
 [[rule]]
 id = "gradle-cache"
+manager = "Gradle"
 name = "Gradle caches"
 group = "developer"
 safety = "check"
@@ -135,6 +145,7 @@ linux = ["~/.gradle/caches", "~/.gradle/wrapper/dists"]
 
 [[rule]]
 id = "nuget-cache"
+manager = "NuGet"
 name = "NuGet download cache"
 group = "developer"
 safety = "safe"
@@ -146,6 +157,7 @@ linux = ["~/.local/share/NuGet/http-cache"]
 
 [[rule]]
 id = "composer-cache"
+manager = "Composer"
 name = "Composer cache"
 group = "developer"
 safety = "safe"
@@ -157,6 +169,7 @@ linux = ["~/.cache/composer"]
 
 [[rule]]
 id = "homebrew-cache"
+manager = "Homebrew"
 name = "Homebrew downloads"
 group = "developer"
 safety = "safe"
@@ -166,6 +179,7 @@ mac = ["~/Library/Caches/Homebrew/downloads/*", "~/Library/Caches/Homebrew/*.bot
 
 [[rule]]
 id = "cocoapods-cache"
+manager = "CocoaPods"
 name = "CocoaPods cache"
 group = "developer"
 safety = "safe"
@@ -175,6 +189,7 @@ mac = ["~/Library/Caches/CocoaPods"]
 
 [[rule]]
 id = "swiftpm-cache"
+manager = "Swift packages"
 name = "Swift package cache"
 group = "developer"
 safety = "safe"
@@ -276,3 +291,100 @@ after = "Packages download again the next time you install them."
 mac = ["~/Library/Caches/electron", "~/Library/Caches/electron-builder"]
 windows = ["{local}/electron/Cache", "{local}/electron-builder/Cache"]
 linux = ["~/.cache/electron", "~/.cache/electron-builder"]
+
+[[rule]]
+id = "maven-repository"
+manager = "Maven"
+name = "Maven libraries (.m2)"
+group = "developer"
+safety = "check"
+kind = "maven"
+what = "Java libraries Maven has downloaded. Libraries you built and installed yourself are left out, because they may exist nowhere else."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet. Libraries from a company server need that server."
+mac = ["~/.m2/repository"]
+windows = ["~/.m2/repository"]
+linux = ["~/.m2/repository"]
+
+[[rule]]
+id = "go-modules"
+manager = "Go"
+name = "Go modules"
+group = "developer"
+safety = "check"
+what = "Source code of the Go libraries your projects use."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet."
+mac = ["~/go/pkg/mod"]
+windows = ["~/go/pkg/mod"]
+linux = ["~/go/pkg/mod"]
+
+[[rule]]
+id = "nuget-packages"
+manager = "NuGet"
+name = "NuGet packages"
+group = "developer"
+safety = "check"
+what = ".NET libraries shared by all your projects."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet. Run: dotnet restore."
+mac = ["~/.nuget/packages"]
+windows = ["~/.nuget/packages"]
+linux = ["~/.nuget/packages"]
+
+[[rule]]
+id = "deno-cache"
+manager = "Deno"
+name = "Deno downloads"
+group = "developer"
+safety = "check"
+what = "Libraries Deno has downloaded. Data saved by your Deno programs stays."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet."
+mac = ["~/Library/Caches/deno/npm", "~/Library/Caches/deno/remote", "~/Library/Caches/deno/deps", "~/Library/Caches/deno/gen"]
+windows = ["{local}/deno/npm", "{local}/deno/remote", "{local}/deno/deps", "{local}/deno/gen"]
+linux = ["~/.cache/deno/npm", "~/.cache/deno/remote", "~/.cache/deno/deps", "~/.cache/deno/gen"]
+
+[[rule]]
+id = "dart-packages"
+manager = "Dart"
+name = "Dart and Flutter packages"
+group = "developer"
+safety = "check"
+what = "Libraries downloaded by Dart and Flutter."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet."
+mac = ["~/.pub-cache/hosted"]
+windows = ["{local}/Pub/Cache/hosted"]
+linux = ["~/.pub-cache/hosted"]
+
+[[rule]]
+id = "coursier-cache"
+manager = "Coursier"
+name = "Scala libraries"
+group = "developer"
+safety = "check"
+what = "Libraries downloaded by sbt and other Scala tools."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet."
+mac = ["~/Library/Caches/Coursier/v1"]
+windows = ["{local}/Coursier/cache/v1"]
+linux = ["~/.cache/coursier/v1"]
+
+[[rule]]
+id = "ivy-cache"
+manager = "Ivy"
+name = "Ivy libraries"
+group = "developer"
+safety = "check"
+what = "Libraries downloaded by Ivy and older sbt versions. Ones you published on this computer stay."
+after = "They download again the next time a project needs them, so the next build is slower and needs the internet."
+mac = ["~/.ivy2/cache"]
+windows = ["~/.ivy2/cache"]
+linux = ["~/.ivy2/cache"]
+
+[[rule]]
+id = "vcpkg-archives"
+manager = "vcpkg"
+name = "vcpkg builds"
+group = "developer"
+safety = "check"
+what = "Compiled C and C++ libraries kept by vcpkg."
+after = "vcpkg builds them again, which can take a long time."
+mac = ["~/.cache/vcpkg/archives"]
+windows = ["{local}/vcpkg/archives"]
+linux = ["~/.cache/vcpkg/archives"]

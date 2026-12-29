@@ -14,13 +14,15 @@ pub struct Settings {
     pub hold_days: u64,
     /// "auto" deletes what is safe and holds the rest, "hold" holds everything, "delete" deletes everything.
     pub removal: String,
+    /// Warn when less than this is free. 0 is off, which is the default: it adds a daily task to the system.
+    pub warn_below_gb: u64,
     pub exclusions: Vec<PathBuf>,
     pub welcomed: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { mode: "easy".into(), theme: "system".into(), hold_days: 7, removal: "auto".into(), exclusions: vec![], welcomed: false }
+        Settings { mode: "easy".into(), theme: "system".into(), hold_days: 7, removal: "auto".into(), warn_below_gb: 0, exclusions: vec![], welcomed: false }
     }
 }
 

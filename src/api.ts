@@ -7,7 +7,7 @@ export type Every = "never" | "week" | "month";
 export interface Item { path: string; bytes: number; files: number; newest: number }
 export interface Found {
   id: string; name: string; group: string; safety: Safety; easy: boolean; what: string; after: string;
-  tip: string | null; kind: string | null; items: Item[]; bytes: number; files: number; open_app: string | null;
+  tip: string | null; kind: string | null; manager: string | null; items: Item[]; bytes: number; files: number; open_app: string | null;
 }
 export interface Model {
   id: string; name: string; tool: string; kind: string; bytes: number; total: number; modified: number;
@@ -25,9 +25,18 @@ export interface Report {
   problems: string[]; problem_count: number; free_before: number; free_after: number;
 }
 export interface Plan { ids: string[]; bytes: number; short: number }
+export interface Worktree {
+  path: string; project: string; branch: string; agent: string | null; bytes: number; files: number; used: number;
+  /** Why it must stay. Null means everything in it is saved elsewhere. */
+  keep: string | null;
+  ignored: string[];
+}
+export interface GitHistory { path: string; bytes: number; loose: number; command: string | null }
+export interface Update { name: string; from: string; to: string; pinned: boolean; command: string | null }
+export interface Manager { name: string; updates: Update[]; all: string; note: string | null; problem: string | null }
 export interface Orphan { id: string; bytes: number; newest: number; paths: string[] }
 export interface Settings {
-  mode: "easy" | "advanced"; theme: "system" | "light" | "dark"; hold_days: number;
+  mode: "easy" | "advanced"; theme: "system" | "light" | "dark"; hold_days: number; warn_below_gb: number;
   removal: "auto" | "hold" | "delete"; exclusions: string[]; welcomed: boolean;
 }
 export interface Start {
@@ -47,7 +56,7 @@ export interface HeldRun { id: string; time: number; until: number; bytes: numbe
 export interface History { runs: Report[]; held: HeldRun[] }
 
 export type Page =
-  | "overview" | "clean" | "ai" | "map" | "large" | "duplicates" | "projects" | "apps" | "startup" | "history" | "settings";
+  | "overview" | "clean" | "ai" | "map" | "large" | "duplicates" | "projects" | "worktrees" | "updates" | "apps" | "startup" | "history" | "settings";
 
 /** Runs one engine command. Errors are sentences that can be shown as they are. */
 export async function call<T>(name: string, args: object = {}): Promise<T> {

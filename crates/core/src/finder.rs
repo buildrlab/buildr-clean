@@ -40,7 +40,7 @@ fn kind(path: &Path) -> &'static str {
 }
 
 /// Folders nobody should pick files out of by hand.
-fn sealed(env: &Env, path: &Path) -> bool {
+pub(crate) fn sealed(env: &Env, path: &Path) -> bool {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     path.starts_with(&env.data)
         || name == ".buildr-clean-held"
@@ -48,7 +48,7 @@ fn sealed(env: &Env, path: &Path) -> bool {
         || [".photoslibrary", ".musiclibrary", ".tvlibrary", ".app", ".fcpbundle", ".backupdb"].iter().any(|e| name.ends_with(e))
 }
 
-fn root_or_home(env: &Env, root: Option<PathBuf>) -> Result<PathBuf> {
+pub(crate) fn root_or_home(env: &Env, root: Option<PathBuf>) -> Result<PathBuf> {
     let root = root.unwrap_or_else(|| env.home.clone());
     if root.is_absolute() && root.is_dir() {
         Ok(root)
@@ -234,25 +234,73 @@ pub struct Artifact {
 /// file next to it, or inside it, that proves what made it.
 pub fn artifact_kind(path: &Path) -> Option<(&'static str, &'static str)> {
     let name = path.file_name()?.to_str()?;
-    let beside = |f: &str| path.with_file_name(f).is_file();
+    let beside = |names: &[&str]| names.iter().any(|f| path.with_file_name(f).exists());
     let has = |f: &str| path.join(f).exists();
-    let beside_ext = |ext: &str| {
-        std::fs::read_dir(path.parent().unwrap_or(path)).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == ext))
+    let beside_ext = |all: &[&str]| {
+        std::fs::read_dir(path.parent().unwrap_or(path)).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| all.iter().any(|a| x == *a)))
     };
+    let gradle = || beside(&["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]);
+    let cmake = || has("CMakeCache.txt") && beside(&["CMakeLists.txt"]);
     Some(match name {
-        "node_modules" if beside("package.json") => ("JavaScript packages", "npm install"),
-        "target" if beside("Cargo.toml") => ("Rust build", "cargo build"),
-        "target" if beside("pom.xml") => ("Maven build", "mvn package"),
-        ".venv" | "venv" | "env" if has("pyvenv.cfg") => ("Python environment", "python -m venv, then reinstall packages"),
-        ".next" if beside("package.json") => ("Next.js build", "npm run build"),
-        ".nuxt" | ".svelte-kit" | ".turbo" | ".parcel-cache" | ".angular" if beside("package.json") => ("Web build cache", "npm run build"),
-        "build" | ".gradle" if beside("build.gradle") || beside("build.gradle.kts") => ("Gradle build", "gradle build"),
-        "Pods" if beside("Podfile") => ("CocoaPods libraries", "pod install"),
-        ".build" if beside("Package.swift") => ("Swift build", "swift build"),
-        "bin" | "obj" if beside_ext("csproj") => (".NET build", "dotnet build"),
-        ".terraform" if beside_ext("tf") => ("Terraform providers", "terraform init"),
-        ".dart_tool" | "build" if beside("pubspec.yaml") => ("Flutter build", "flutter build"),
-        ".tox" | ".nox" if beside("pyproject.toml") || beside("setup.py") || beside("tox.ini") => ("Python test environments", "tox"),
+        // JavaScript and the web
+        "node_modules" if beside(&["package.json"]) => ("JavaScript packages", "npm install"),
+        ".next" if beside(&["package.json"]) => ("Next.js build", "npm run build"),
+        ".nuxt" | ".output" | ".svelte-kit" | ".turbo" | ".parcel-cache" | ".angular" | ".astro" | ".docusaurus" | ".expo" | ".vite" | ".wxt" if beside(&["package.json"]) => {
+            ("Web build cache", "npm run build")
+        }
+        ".nx" if beside(&["nx.json"]) => ("Nx cache", "nx build"),
+        "bower_components" if beside(&["bower.json"]) => ("Bower packages", "bower install"),
+        "elm-stuff" if beside(&["elm.json"]) => ("Elm build", "elm make"),
+        // Python
+        ".venv" | "venv" | "env" | ".env" if has("pyvenv.cfg") => ("Python environment", "python -m venv, then reinstall packages"),
+        ".tox" | ".nox" if beside(&["pyproject.toml", "setup.py", "tox.ini", "noxfile.py"]) => ("Python test environments", "tox"),
+        ".mypy_cache" | ".ruff_cache" | ".pytest_cache" if has("CACHEDIR.TAG") => ("Python check results", "run the check again"),
+        ".pixi" if beside(&["pixi.toml", "pyproject.toml"]) => ("Pixi environment", "pixi install"),
+        "__pypackages__" if beside(&["pyproject.toml"]) => ("Python packages", "pdm install"),
+        // Rust, C, C++, Zig, D
+        "target" if beside(&["Cargo.toml"]) => ("Rust build", "cargo build"),
+        "build" | "out" if cmake() => ("CMake build", "cmake -B build"),
+        n if (n.starts_with("cmake-build-") || n.starts_with("build-")) && cmake() => ("CMake build", "cmake -B build"),
+        ".zig-cache" | "zig-cache" | "zig-out" if beside(&["build.zig"]) => ("Zig build", "zig build"),
+        ".dub" if beside(&["dub.json", "dub.sdl"]) => ("D build", "dub build"),
+        // Java, Kotlin, Scala, Clojure
+        "target" if beside(&["pom.xml"]) => ("Maven build", "mvn package"),
+        "target" if beside(&["build.sbt"]) => ("Scala build", "sbt compile"),
+        "target" if beside(&["project.clj"]) => ("Clojure build", "lein compile"),
+        ".bloop" | ".metals" if beside(&["build.sbt", "build.sc", "build.mill"]) => ("Scala editor files", "opens again with your editor"),
+        ".cpcache" if beside(&["deps.edn"]) => ("Clojure cache", "clj"),
+        "build" | ".gradle" | ".kotlin" if gradle() => ("Gradle build", "gradle build"),
+        // Apple
+        "Pods" if beside(&["Podfile"]) => ("CocoaPods libraries", "pod install"),
+        ".build" if beside(&["Package.swift"]) => ("Swift build", "swift build"),
+        "Carthage" if beside(&["Cartfile"]) => ("Carthage libraries", "carthage bootstrap"),
+        "DerivedData" if beside_ext(&["xcodeproj", "xcworkspace"]) => ("Xcode build", "build in Xcode"),
+        // .NET, Dart, PHP, Ruby
+        "bin" | "obj" if beside_ext(&["csproj", "fsproj", "vbproj"]) => (".NET build", "dotnet build"),
+        ".dart_tool" | "build" if beside(&["pubspec.yaml"]) => ("Flutter build", "flutter build"),
+        "vendor" if has("composer/installed.json") && beside(&["composer.json"]) => ("PHP packages", "composer install"),
+        "bundle" if path.parent().is_some_and(|p| p.ends_with("vendor") && p.with_file_name("Gemfile").exists()) => ("Ruby gems", "bundle install"),
+        // Elixir, Erlang, Haskell, OCaml, Gleam, PureScript, Crystal, R
+        "_build" | "deps" if beside(&["mix.exs"]) => ("Elixir build", "mix deps.get, then mix compile"),
+        "_build" if beside(&["rebar.config"]) => ("Erlang build", "rebar3 compile"),
+        "_build" if beside(&["dune-project"]) => ("OCaml build", "dune build"),
+        "_opam" if has(".opam-switch") => ("OCaml packages", "opam install ."),
+        ".stack-work" if beside(&["stack.yaml", "package.yaml"]) || beside_ext(&["cabal"]) => ("Haskell build", "stack build"),
+        "dist-newstyle" if beside(&["cabal.project"]) || beside_ext(&["cabal"]) => ("Haskell build", "cabal build"),
+        "build" if beside(&["gleam.toml"]) => ("Gleam build", "gleam build"),
+        ".spago" | "output" if beside(&["spago.yaml", "spago.dhall"]) => ("PureScript build", "spago build"),
+        "lib" if beside(&["shard.yml"]) && has(".shards.info") => ("Crystal packages", "shards install"),
+        // Games
+        "Library" | "Temp" if beside(&["ProjectSettings"]) && beside(&["Assets"]) => ("Unity cache", "open the project in Unity"),
+        ".godot" if beside(&["project.godot"]) => ("Godot cache", "open the project in Godot"),
+        "Intermediate" | "DerivedDataCache" if beside_ext(&["uproject"]) => ("Unreal build", "open the project in Unreal"),
+        // Cloud and blockchain
+        ".terraform" if beside_ext(&["tf"]) => ("Terraform providers", "terraform init"),
+        ".aws-sam" if beside(&["template.yaml", "template.yml"]) => ("AWS SAM build", "sam build"),
+        "cdk.out" if beside(&["cdk.json"]) => ("AWS CDK output", "cdk synth"),
+        ".serverless" if beside(&["serverless.yml", "serverless.ts", "serverless.json"]) => ("Serverless package", "serverless package"),
+        "artifacts" | "cache" if beside(&["hardhat.config.js", "hardhat.config.ts"]) => ("Hardhat build", "npx hardhat compile"),
+        "out" | "cache" if beside(&["foundry.toml"]) => ("Foundry build", "forge build"),
         _ => return None,
     })
 }

@@ -1,0 +1,549 @@
+# Programming languages: the shared folders of their package managers, and old versions of the
+# languages themselves. Folders inside a project are in finder.rs instead.
+
+[[rule]]
+id = "node-headers"
+name = "Node.js build files"
+group = "developer"
+safety = "safe"
+what = "Header files and tools Node.js downloads to compile packages."
+after = "It downloads again the next time it is needed."
+mac = ["~/Library/Caches/node-gyp", "~/Library/Caches/typescript", "~/.cache/node/corepack"]
+windows = ["{local}/node-gyp/Cache", "{local}/Microsoft/TypeScript", "{local}/node/corepack"]
+linux = ["~/.cache/node-gyp", "~/.cache/typescript", "~/.cache/node/corepack"]
+
+[[rule]]
+id = "nvm-downloads"
+name = "nvm downloads"
+group = "developer"
+safety = "safe"
+what = "Node.js downloads nvm keeps after installing. Installed versions stay."
+after = "It downloads again the next time it is needed."
+mac = ["~/.nvm/.cache"]
+linux = ["~/.nvm/.cache"]
+
+[[rule]]
+id = "node-versions"
+name = "Installed Node.js versions"
+group = "developer"
+safety = "careful"
+tip = "Run node --version first, and keep that one."
+what = "Every Node.js version you installed with nvm, fnm or Volta, with its global tools."
+after = "Projects that need that version stop working until you install it again. Global tools such as coding agents go with it."
+mac = ["~/.nvm/versions/node/*", "~/.local/share/fnm/node-versions/*", "~/Library/Application Support/fnm/node-versions/*", "~/.volta/tools/image/node/*"]
+windows = ["{roaming}/fnm/node-versions/*", "{local}/Volta/tools/image/node/*"]
+linux = ["~/.nvm/versions/node/*", "~/.local/share/fnm/node-versions/*", "~/.volta/tools/image/node/*"]
+
+[[rule]]
+id = "python-tool-caches"
+name = "Python tool caches"
+group = "developer"
+safety = "safe"
+what = "Downloads and results kept by PDM, Hatch, pre-commit, Black, pylint and pipenv."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/Library/Caches/pdm", "~/Library/Caches/hatch", "~/.cache/pre-commit", "~/Library/Caches/black", "~/Library/Caches/pylint", "~/Library/Caches/pipenv"]
+windows = ["{local}/pdm/pdm/Cache", "{local}/hatch/Cache", "~/.cache/pre-commit", "{local}/black/black/Cache"]
+linux = ["~/.cache/pdm", "~/.cache/hatch", "~/.cache/pre-commit", "~/.cache/black", "~/.cache/pylint", "~/.cache/pipenv"]
+
+[[rule]]
+id = "python-environments"
+name = "Shared Python environments"
+group = "developer"
+safety = "check"
+min_age_days = 30
+what = "Environments that Poetry, pipenv and virtualenvwrapper keep outside your projects. The project may be long gone."
+after = "That project's packages must be installed again."
+mac = ["~/Library/Caches/pypoetry/virtualenvs/*", "~/.local/share/virtualenvs/*", "~/.virtualenvs/*"]
+windows = ["{local}/pypoetry/Cache/virtualenvs/*", "~/.virtualenvs/*"]
+linux = ["~/.cache/pypoetry/virtualenvs/*", "~/.local/share/virtualenvs/*", "~/.virtualenvs/*"]
+
+[[rule]]
+id = "python-versions"
+name = "Installed Python versions"
+group = "developer"
+safety = "careful"
+tip = "Run python --version first, and keep that one."
+what = "Every Python version you installed with pyenv or uv, with the packages in it."
+after = "Projects that need that version stop working until you install it again."
+mac = ["~/.pyenv/versions/*", "~/.local/share/uv/python/*"]
+windows = ["~/.pyenv/pyenv-win/versions/*", "{roaming}/uv/python/*"]
+linux = ["~/.pyenv/versions/*", "~/.local/share/uv/python/*"]
+
+[[rule]]
+id = "jvm-tool-downloads"
+name = "Java tool downloads"
+group = "developer"
+safety = "safe"
+what = "Archives kept by SDKMAN, and logs from the Gradle and Kotlin background services."
+after = "It downloads again the next time it is needed."
+mac = ["~/.sdkman/archives/*", "~/.sdkman/tmp/*", "~/.gradle/daemon/*/*.log", "~/.kotlin/daemon/*.log"]
+windows = ["~/.gradle/daemon/*/*.log"]
+linux = ["~/.sdkman/archives/*", "~/.sdkman/tmp/*", "~/.gradle/daemon/*/*.log", "~/.kotlin/daemon/*.log"]
+
+[[rule]]
+id = "maven-versions"
+manager = "Maven"
+name = "Maven versions"
+group = "developer"
+safety = "check"
+what = "Copies of Maven that projects downloaded for themselves."
+after = "It downloads again the next time it is needed."
+mac = ["~/.m2/wrapper/dists"]
+windows = ["~/.m2/wrapper/dists"]
+linux = ["~/.m2/wrapper/dists"]
+
+[[rule]]
+id = "java-versions"
+name = "Installed Java versions"
+group = "developer"
+safety = "careful"
+exclude = ["~/.sdkman/candidates/java/current"]
+what = "Java versions installed by SDKMAN, Gradle or IntelliJ."
+after = "Projects that need that version stop working until you install it again."
+mac = ["~/.sdkman/candidates/java/*", "~/.gradle/jdks/*", "~/Library/Java/JavaVirtualMachines/*"]
+windows = ["~/.gradle/jdks/*", "~/.jdks/*"]
+linux = ["~/.sdkman/candidates/java/*", "~/.gradle/jdks/*", "~/.jdks/*"]
+
+[[rule]]
+id = "kotlin-native"
+manager = "Kotlin"
+name = "Kotlin/Native compilers"
+group = "developer"
+safety = "check"
+what = "Compilers and libraries Kotlin downloads to build apps for phones and desktops."
+after = "It downloads again the next time it is needed."
+mac = ["~/.konan"]
+windows = ["~/.konan"]
+linux = ["~/.konan"]
+
+[[rule]]
+id = "clojure-gitlibs"
+manager = "Clojure"
+name = "Clojure Git libraries"
+group = "developer"
+safety = "check"
+what = "Clojure libraries downloaded from Git."
+after = "It downloads again the next time it is needed."
+mac = ["~/.gitlibs"]
+windows = ["~/.gitlibs"]
+linux = ["~/.gitlibs"]
+
+[[rule]]
+id = "go-tool-caches"
+name = "Go tool caches"
+group = "developer"
+safety = "safe"
+what = "Results kept by gopls and golangci-lint."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/Library/Caches/gopls", "~/Library/Caches/golangci-lint"]
+windows = ["{local}/gopls", "{local}/golangci-lint"]
+linux = ["~/.cache/gopls", "~/.cache/golangci-lint"]
+
+[[rule]]
+id = "rustup-downloads"
+name = "Rust installer files"
+group = "developer"
+safety = "safe"
+what = "Files rustup keeps after installing. Installed versions stay."
+after = "It downloads again the next time it is needed."
+mac = ["~/.rustup/downloads/*", "~/.rustup/tmp/*"]
+windows = ["~/.rustup/downloads/*", "~/.rustup/tmp/*"]
+linux = ["~/.rustup/downloads/*", "~/.rustup/tmp/*"]
+
+[[rule]]
+id = "rust-toolchains"
+name = "Installed Rust versions"
+group = "developer"
+safety = "careful"
+tip = "Run rustup show first, and keep the active one. The gentler way is: rustup toolchain uninstall"
+what = "Every Rust version you installed."
+after = "Projects that need that version download it again."
+mac = ["~/.rustup/toolchains/*"]
+windows = ["~/.rustup/toolchains/*"]
+linux = ["~/.rustup/toolchains/*"]
+
+[[rule]]
+id = "compiler-caches"
+name = "Compiler caches"
+group = "developer"
+safety = "safe"
+what = "Compiled pieces that ccache and sccache keep to make builds faster."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/Library/Caches/ccache", "~/Library/Caches/Mozilla.sccache"]
+windows = ["{local}/ccache", "{local}/Mozilla/sccache/cache"]
+linux = ["~/.cache/ccache", "~/.cache/sccache"]
+
+[[rule]]
+id = "bazel-cache"
+manager = "Bazel"
+name = "Bazel downloads"
+group = "developer"
+safety = "check"
+what = "Versions of Bazel, and files it downloaded for builds."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/Library/Caches/bazelisk", "~/.cache/bazel"]
+windows = ["{local}/bazelisk"]
+linux = ["~/.cache/bazelisk"]
+
+[[rule]]
+id = "conan-packages"
+manager = "Conan"
+name = "Conan packages"
+group = "developer"
+safety = "careful"
+what = "C and C++ libraries kept by Conan, including any you built yourself."
+after = "Libraries you built and did not upload are gone. Others download again."
+mac = ["~/.conan/data", "~/.conan2/p"]
+windows = ["~/.conan/data", "~/.conan2/p"]
+linux = ["~/.conan/data", "~/.conan2/p"]
+
+[[rule]]
+id = "zig-cache"
+manager = "Zig"
+name = "Zig cache"
+group = "developer"
+safety = "safe"
+what = "Compiled pieces and packages kept by Zig."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/.cache/zig"]
+windows = ["{local}/zig"]
+linux = ["~/.cache/zig"]
+
+[[rule]]
+id = "dotnet-tool-caches"
+name = ".NET tool caches"
+group = "developer"
+safety = "safe"
+what = "Results kept by Visual Studio, Roslyn and OmniSharp."
+after = "Made again the next time it is needed, which is slower once."
+windows = ["{local}/Microsoft/VisualStudio/*/ComponentModelCache", "{local}/Microsoft/VisualStudio/Roslyn/Cache"]
+
+[[rule]]
+id = "ruby-cache"
+manager = "Bundler"
+name = "Ruby downloads"
+group = "developer"
+safety = "safe"
+what = "Gems and sources that Bundler and Gem have downloaded. Installed gems stay."
+after = "It downloads again the next time it is needed."
+mac = ["~/.bundle/cache", "~/.cache/gem"]
+windows = ["~/.bundle/cache", "~/.cache/gem"]
+linux = ["~/.bundle/cache", "~/.cache/gem"]
+
+[[rule]]
+id = "ruby-versions"
+name = "Installed Ruby versions"
+group = "developer"
+safety = "careful"
+tip = "Run ruby --version first, and keep that one."
+what = "Every Ruby version you installed with rbenv, RVM or chruby, with its gems."
+after = "Projects that need that version stop working until you install it again."
+mac = ["~/.rbenv/versions/*", "~/.rvm/rubies/ruby-*", "~/.rubies/*"]
+linux = ["~/.rbenv/versions/*", "~/.rvm/rubies/ruby-*", "~/.rubies/*"]
+
+[[rule]]
+id = "perl-build-files"
+manager = "CPAN"
+name = "Perl build files"
+group = "developer"
+safety = "safe"
+what = "Sources and logs left after installing Perl modules. Installed modules stay."
+after = "Nothing changes for installed modules."
+mac = ["~/.cpanm/work", "~/.cpan/build", "~/.cpan/sources"]
+windows = ["~/.cpanm/work", "~/.cpan/build", "~/.cpan/sources"]
+linux = ["~/.cpanm/work", "~/.cpan/build", "~/.cpan/sources"]
+
+[[rule]]
+id = "luarocks-cache"
+manager = "LuaRocks"
+name = "LuaRocks cache"
+group = "developer"
+safety = "safe"
+what = "Lists and files LuaRocks has downloaded."
+after = "It downloads again the next time it is needed."
+mac = ["~/.cache/luarocks"]
+windows = ["{local}/LuaRocks/Cache"]
+linux = ["~/.cache/luarocks"]
+
+[[rule]]
+id = "elixir-packages"
+manager = "Hex"
+name = "Elixir and Erlang packages"
+group = "developer"
+safety = "safe"
+what = "Packages downloaded by Hex and Rebar."
+after = "It downloads again the next time it is needed."
+mac = ["~/.hex/packages", "~/.cache/rebar3"]
+windows = ["~/.hex/packages", "~/.cache/rebar3"]
+linux = ["~/.hex/packages", "~/.cache/rebar3"]
+
+[[rule]]
+id = "haskell-packages"
+manager = "Cabal"
+name = "Haskell downloads"
+group = "developer"
+safety = "check"
+what = "Package sources downloaded by Cabal, and installer files kept by GHCup and Stack."
+after = "It downloads again the next time it is needed."
+mac = ["~/.cabal/packages", "~/.cache/cabal/packages", "~/.ghcup/cache", "~/.stack/programs/*/*.tar.xz"]
+windows = ["{roaming}/cabal/packages"]
+linux = ["~/.cabal/packages", "~/.cache/cabal/packages", "~/.ghcup/cache", "~/.stack/programs/*/*.tar.xz"]
+
+[[rule]]
+id = "ocaml-downloads"
+manager = "opam"
+name = "OCaml downloads"
+group = "developer"
+safety = "safe"
+what = "Sources opam and Dune keep after installing."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/.opam/download-cache", "~/.cache/dune"]
+linux = ["~/.opam/download-cache", "~/.cache/dune"]
+
+[[rule]]
+id = "elm-packages"
+manager = "Elm"
+name = "Elm packages"
+group = "developer"
+safety = "check"
+what = "Packages the Elm compiler has downloaded."
+after = "It downloads again the next time it is needed."
+mac = ["~/.elm"]
+windows = ["{roaming}/elm"]
+linux = ["~/.elm"]
+
+[[rule]]
+id = "lisp-cache"
+name = "Common Lisp cache"
+group = "developer"
+safety = "safe"
+what = "Compiled Lisp files."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/.cache/common-lisp"]
+windows = ["~/.cache/common-lisp"]
+linux = ["~/.cache/common-lisp"]
+
+[[rule]]
+id = "julia-compiled"
+manager = "Julia"
+name = "Julia compiled packages"
+group = "developer"
+safety = "safe"
+what = "Packages Julia compiled in advance."
+after = "Julia compiles them again the next time you use them."
+mac = ["~/.julia/compiled"]
+windows = ["~/.julia/compiled"]
+linux = ["~/.julia/compiled"]
+
+[[rule]]
+id = "julia-packages"
+manager = "Julia"
+name = "Julia packages"
+group = "developer"
+safety = "check"
+tip = "The gentler way is to run Pkg.gc() inside Julia."
+what = "Packages and files Julia has downloaded for all your projects."
+after = "It downloads again the next time it is needed."
+mac = ["~/.julia/packages", "~/.julia/artifacts"]
+windows = ["~/.julia/packages", "~/.julia/artifacts"]
+linux = ["~/.julia/packages", "~/.julia/artifacts"]
+
+[[rule]]
+id = "r-package-cache"
+manager = "renv"
+name = "R package cache"
+group = "developer"
+safety = "check"
+what = "Packages that renv shares between your R projects."
+after = "Projects that use renv must restore their packages again."
+mac = ["~/Library/Caches/org.R-project.R/R/renv"]
+windows = ["{local}/R/cache/R/renv"]
+linux = ["~/.cache/R/renv"]
+
+[[rule]]
+id = "nim-crystal-cache"
+name = "Nim and Crystal caches"
+group = "developer"
+safety = "safe"
+what = "Compiled pieces kept by Nim and Crystal."
+after = "Made again the next time it is needed, which is slower once."
+mac = ["~/.cache/nim", "~/.cache/crystal", "~/.cache/shards"]
+windows = ["~/nimcache"]
+linux = ["~/.cache/nim", "~/.cache/crystal", "~/.cache/shards"]
+
+[[rule]]
+id = "xcode-previews"
+name = "Xcode previews and documentation"
+group = "developer"
+safety = "safe"
+apps = ["Xcode"]
+what = "SwiftUI preview data and documentation Xcode can download again."
+after = "Xcode makes them again."
+mac = ["~/Library/Developer/Xcode/UserData/Previews", "~/Library/Developer/Xcode/DocumentationCache"]
+
+[[rule]]
+id = "carthage-cache"
+manager = "Carthage"
+name = "Carthage cache"
+group = "developer"
+safety = "safe"
+what = "iOS libraries Carthage has downloaded and built."
+after = "It downloads again the next time it is needed."
+mac = ["~/Library/Caches/org.carthage.CarthageKit"]
+
+[[rule]]
+id = "android-cache"
+name = "Android tool cache"
+group = "developer"
+safety = "safe"
+what = "Files Android tools have downloaded."
+after = "It downloads again the next time it is needed."
+mac = ["~/.android/cache"]
+windows = ["~/.android/cache"]
+linux = ["~/.android/cache"]
+
+[[rule]]
+id = "android-emulators"
+name = "Android emulators"
+group = "developer"
+safety = "careful"
+what = "Pretend phones made in Android Studio, with the apps and data on them."
+after = "The emulator and everything saved in it is gone. You can create a new one."
+mac = ["~/.android/avd/*.avd"]
+windows = ["~/.android/avd/*.avd"]
+linux = ["~/.android/avd/*.avd"]
+
+[[rule]]
+id = "android-system-images"
+name = "Android system images"
+group = "developer"
+safety = "careful"
+what = "Android versions downloaded for the emulator."
+after = "Emulators that use that version stop working until you download it again."
+mac = ["~/Library/Android/sdk/system-images/*"]
+windows = ["{local}/Android/Sdk/system-images/*"]
+linux = ["~/Android/Sdk/system-images/*"]
+
+[[rule]]
+id = "flutter-versions"
+name = "Installed Flutter versions"
+group = "developer"
+safety = "careful"
+what = "Flutter versions installed by FVM."
+after = "Projects that need that version download it again."
+mac = ["~/fvm/versions/*"]
+windows = ["~/fvm/versions/*"]
+linux = ["~/fvm/versions/*"]
+
+[[rule]]
+id = "unity-cache"
+manager = "Unity"
+name = "Unity download cache"
+group = "developer"
+safety = "check"
+apps = ["Unity"]
+what = "Packages and assets Unity has downloaded."
+after = "It downloads again the next time it is needed."
+mac = ["~/Library/Unity/cache"]
+windows = ["{local}/Unity/cache"]
+linux = ["~/.config/unity3d/cache"]
+
+[[rule]]
+id = "unreal-cache"
+name = "Unreal Engine cache"
+group = "developer"
+safety = "check"
+apps = ["UnrealEditor"]
+what = "Converted game assets shared between Unreal projects."
+after = "Unreal converts them again, which can take hours on a large game."
+mac = ["~/Library/Application Support/Epic/UnrealEngine/Common/DerivedDataCache"]
+windows = ["{local}/UnrealEngine/Common/DerivedDataCache"]
+linux = ["~/.config/Epic/UnrealEngine/Common/DerivedDataCache"]
+
+[[rule]]
+id = "infrastructure-caches"
+name = "Cloud tool caches"
+group = "developer"
+safety = "check"
+what = "Downloads kept by Helm, Minikube, Trivy, act and Terraform."
+after = "It downloads again the next time it is needed."
+mac = ["~/Library/Caches/helm", "~/.minikube/cache", "~/Library/Caches/trivy", "~/.cache/act", "~/.terraform.d/plugin-cache"]
+windows = ["~/.minikube/cache", "{local}/trivy", "~/.cache/act"]
+linux = ["~/.cache/helm", "~/.minikube/cache", "~/.cache/trivy", "~/.cache/act", "~/.terraform.d/plugin-cache"]
+
+[[rule]]
+id = "pulumi-plugins"
+manager = "Pulumi"
+name = "Pulumi plugins"
+group = "developer"
+safety = "check"
+what = "Every version of each Pulumi plugin you have used."
+after = "It downloads again the next time it is needed."
+mac = ["~/.pulumi/plugins"]
+windows = ["~/.pulumi/plugins"]
+linux = ["~/.pulumi/plugins"]
+
+[[rule]]
+id = "vagrant-boxes"
+name = "Vagrant boxes"
+group = "developer"
+safety = "careful"
+what = "Base images for Vagrant machines. Machines you already made are kept elsewhere."
+after = "Vagrant downloads a box again the next time you create a machine."
+mac = ["~/.vagrant.d/boxes/*"]
+windows = ["~/.vagrant.d/boxes/*"]
+linux = ["~/.vagrant.d/boxes/*"]
+
+[[rule]]
+id = "selenium-drivers"
+name = "Selenium browsers and drivers"
+group = "developer"
+safety = "check"
+what = "Test browsers and drivers downloaded by Selenium."
+after = "It downloads again the next time it is needed."
+mac = ["~/.cache/selenium", "~/.wdm"]
+windows = ["~/.cache/selenium", "~/.wdm"]
+linux = ["~/.cache/selenium", "~/.wdm"]
+
+[[rule]]
+id = "foundry-cache"
+name = "Foundry cache"
+group = "developer"
+safety = "safe"
+what = "Blockchain data Foundry has downloaded."
+after = "It downloads again the next time it is needed."
+mac = ["~/.foundry/cache"]
+windows = ["~/.foundry/cache"]
+linux = ["~/.foundry/cache"]
+
+[[rule]]
+id = "scoop-cache"
+manager = "Scoop"
+name = "Scoop downloads"
+group = "developer"
+safety = "safe"
+what = "Installers Scoop keeps after installing."
+after = "Nothing changes for installed apps."
+windows = ["~/scoop/cache/*"]
+
+[[rule]]
+id = "mise-asdf-downloads"
+name = "mise and asdf downloads"
+group = "developer"
+safety = "safe"
+what = "Files kept after installing languages. Installed versions stay."
+after = "It downloads again the next time it is needed."
+mac = ["~/Library/Caches/mise", "~/.asdf/downloads"]
+windows = ["{local}/mise/cache"]
+linux = ["~/.cache/mise", "~/.asdf/downloads"]
+
+[[rule]]
+id = "mise-asdf-versions"
+name = "Languages installed by mise and asdf"
+group = "developer"
+safety = "careful"
+what = "Every version of every language you installed with mise or asdf."
+after = "Projects that need that version stop working until you install it again."
+mac = ["~/.local/share/mise/installs/*/*", "~/.asdf/installs/*/*"]
+windows = ["{local}/mise/installs/*/*"]
+linux = ["~/.local/share/mise/installs/*/*", "~/.asdf/installs/*/*"]

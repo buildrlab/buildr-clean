@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The desktop window. All the work happens in `buildr-clean-core`; this file only connects it.
 
-use buildr_clean_core::{api, schedule, Env, Os};
+use buildr_clean_core::{api, schedule, space, Env, Os};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use tauri_plugin_notification::NotificationExt;
 
 /// Runs an engine command on a worker thread, so a long scan never freezes the window.
 #[tauri::command]
@@ -68,14 +69,36 @@ fn open_place(place: &str) -> Result<(), String> {
 }
 
 fn main() {
-    // The system's scheduler starts the app this way. Clean the safe items quietly and leave.
-    if std::env::args().any(|a| a == schedule::FLAG) {
+    // The system's scheduler starts the app in these two ways. Neither opens a window.
+    let asked = |job: schedule::Job| std::env::args().any(|a| a == job.flag);
+    if asked(schedule::CLEAN) {
         api::easy_clean(&Env::real(), false, "Regular clean");
         return;
     }
+    let mut message = None;
+    if asked(schedule::WATCH) {
+        message = space::check(&Env::real());
+        if message.is_none() {
+            return;
+        }
+    }
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![call, reveal, open_place])
+        .setup(move |app| {
+            if let Some((title, body)) = &message {
+                #[cfg(target_os = "macos")]
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory); // no Dock icon
+                app.notification().builder().title(title).body(body).show()?;
+                // It is sent on another thread, so give it a moment before leaving.
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                std::process::exit(0);
+            }
+            let window = app.config().app.windows.first().ok_or("no window is set up")?;
+            tauri::WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("the window could not open");
 }
