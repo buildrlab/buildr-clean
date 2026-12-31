@@ -45,7 +45,12 @@ export interface Start {
 }
 export interface FileRow { path: string; bytes: number; modified: number; kind: string; app_data: boolean; synced: boolean }
 export interface Copies { bytes: number; files: FileRow[] }
-export interface Artifact { path: string; project: string; kind: string; rebuild: string; bytes: number; files: number; touched: number }
+export interface Artifact { path: string; project: string; kind: string; rebuild: string; bytes: number; files: number; touched: number;
+  /** Why it must stay. */
+  keep: string | null;
+  /** Something to know first. */
+  caution: string | null;
+}
 export interface Node { name: string; path: string; bytes: number; files: number; dir: boolean; children: Node[] }
 export interface App {
   id: string; name: string; version: string; publisher: string; bytes: number; path: string;
@@ -74,8 +79,8 @@ export const reveal = (path: string) => (isTauri() ? invoke("reveal", { path }) 
 export const openPlace = (place: "full-disk-access" | "login-items" | "project" | "rules-folder") =>
   isTauri() ? invoke("open_place", { place }) : Promise.resolve();
 
-export async function pickFolder(): Promise<string | null> {
+export async function pickFolder(title?: string): Promise<string | null> {
   if (!isTauri()) return window.prompt("Folder");
   const { open } = await import("@tauri-apps/plugin-dialog");
-  return open({ directory: true });
+  return open({ directory: true, title });
 }

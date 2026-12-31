@@ -1,0 +1,21 @@
+# Checks what we build on for published security flaws: when it changes, and once a week.
+name: Audit
+on:
+  pull_request:
+    paths: [Cargo.lock, package-lock.json, deny.toml, .github/workflows/audit.yml]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with: { command: check advisories licenses sources }
+      - if: always()
+        run: npm audit --audit-level=high

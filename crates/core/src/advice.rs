@@ -9,10 +9,11 @@ use crate::measure::{size, Progress};
 use crate::remove::Disk;
 use crate::rules::{Found, Safety};
 use crate::settings::write;
-use crate::{space, Env, Os};
+use crate::{docker, programs, space, Env, Os};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Advice {
@@ -74,19 +75,45 @@ pub fn advise(env: &Env, found: &[Found], ai: &Overview, disks: &[Disk], progres
     // Things with their own tools
     let measured = |paths: &[PathBuf]| paths.iter().filter(|p| p.exists()).map(|p| size(p, progress).bytes).sum::<u64>();
     let (home, local) = (&env.home, env.local());
-    let docker = match env.os {
+    let images = match env.os {
         Os::Mac => vec![home.join("Library/Containers/com.docker.docker/Data/vms")],
         Os::Windows => vec![local.join("Docker/wsl")],
         Os::Linux => vec![],
     };
-    let bytes = measured(&docker);
+    let bytes = measured(&images);
     if bytes > 5 * GB {
-        add("docker", format!("Docker is using {}", gb(bytes)), "This removes stopped containers and images no container uses. Start Docker first.", bytes, None, Some("docker system prune -a"), Some("Unused images download again when needed. Your volumes are kept."));
+        let note = match env.os {
+            Os::Windows => "Unused images download again when needed. Your volumes are kept. Windows keeps Docker's own disk file at its old size until you compact it.",
+            _ => "Unused images download again when needed. Your volumes are kept.",
+        };
+        match docker::usage(env, progress) {
+            Some(u) if u.build_cache > u.unused && u.build_cache > GB => {
+                let why = format!("Docker uses {} in all. The build cache only makes the next build quicker. Another {} is in images and containers nothing uses.", gb(bytes), gb(u.unused));
+                add("docker", format!("Docker's build cache holds {}", gb(u.build_cache)), &why, u.build_cache, None, Some("docker builder prune"), Some(note));
+            }
+            Some(u) => {
+                let mut why = format!("Docker says {} of it is in images and stopped containers nothing uses, and {} is build cache. This clears both.", gb(u.unused), gb(u.build_cache));
+                if u.volumes > GB {
+                    why += &format!(" Another {} is in volumes nothing uses. Those can hold databases, so look through them yourself with docker volume ls.", gb(u.volumes));
+                }
+                add("docker", format!("Docker is using {}", gb(bytes)), &why, u.unused + u.build_cache, None, Some("docker system prune -a"), Some(note));
+            }
+            None => add("docker", format!("Docker is using {}", gb(bytes)), "This removes stopped containers, build cache and images no container uses. Start Docker and scan again to see how much of each there is.", bytes, None, Some("docker system prune -a"), Some(note)),
+        }
     }
     if env.os == Os::Mac {
         let bytes = measured(&[home.join("Library/Developer/CoreSimulator/Devices")]);
         if bytes > 5 * GB {
             add("simulators", format!("iOS Simulators are using {}", gb(bytes)), "This removes simulators for iOS versions that Xcode no longer has.", bytes, None, Some("xcrun simctl delete unavailable"), None);
+        }
+    }
+    // Only ask the real system, never while testing with a pretend one.
+    if env.os == Os::Mac && cfg!(target_os = "macos") {
+        let mut c = programs::quiet(Path::new("/usr/bin/tmutil"));
+        c.args(["listlocalsnapshots", "/"]);
+        let count = programs::run(c, progress, Duration::from_secs(20)).map(|o| o.text.matches("com.apple.TimeMachine.").count()).unwrap_or(0);
+        if count > 0 {
+            add("snapshots", format!("Time Machine keeps {count} {} on this Mac", if count == 1 { "snapshot" } else { "snapshots" }), "They hold on to files you delete, usually for about a day, so freed space may not show straight away. macOS removes them by itself. To do it now, open Disk Utility, choose View, Show APFS Snapshots, and delete them there.", 0, None, None, Some("You can no longer go back to those hours in Time Machine without your backup disk."));
         }
     }
     if env.os == Os::Windows {

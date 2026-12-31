@@ -1,6 +1,6 @@
-import { ArrowRight, RotateCcw, TrendingUp } from "lucide-react";
-import { useEffect } from "react";
-import { call, openPlace } from "../api";
+import { ArrowRight, FileDown, RotateCcw, TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { call, openPlace, reveal } from "../api";
 import { ago, size, sum } from "../format";
 import { Bar, Command, Head, Problem, useProgress, useShared, Working } from "../ui";
 
@@ -9,9 +9,17 @@ export const GROUP_NAMES: Record<string, string> = {
 };
 
 export function OverviewPage() {
-  const { start, scan, scanning, scanError, rescan, go } = useShared();
+  const { start, scan, scanning, scanError, rescan, go, toast } = useShared();
   const progress = useProgress("scan", scanning);
   useEffect(() => { if (!scan && !scanning) rescan(); }, []);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const saveReport = async () => {
+    setSaving(true);
+    setSaveError("");
+    try { const path = await call<string>("save_report"); reveal(path); toast(/[\\/]Downloads[\\/]/.test(path) ? "Saved in your Downloads folder" : "Saved in your home folder"); } catch (e) { setSaveError((e as Error).message); }
+    setSaving(false);
+  };
   const groups = Object.entries(GROUP_NAMES)
     .map(([id, name]) => ({ id, name, bytes: sum(scan?.found.filter((f) => f.group === id) ?? [], (f) => f.bytes) }))
     .concat({ id: "models", name: "AI models", bytes: sum(scan?.ai.models ?? [], (m) => m.bytes) })
@@ -20,7 +28,8 @@ export function OverviewPage() {
 
   return (
     <>
-      <Head title="Overview" actions={<button onClick={rescan} disabled={scanning}><RotateCcw />Scan again</button>} />
+      <Head title="Overview" actions={<><button onClick={saveReport} disabled={saving || scanning}>{saving ? <span className="spin" /> : <FileDown />}Save a report</button><button onClick={rescan} disabled={scanning}><RotateCcw />Scan again</button></>} />
+      {saveError && <Problem>{saveError}</Problem>}
       <section className="disks">
         {(scan?.disks ?? start.disks).map((d) => (
           <div key={d.mount} className="panel pad">

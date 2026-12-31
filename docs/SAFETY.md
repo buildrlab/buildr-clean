@@ -17,9 +17,17 @@ The window and the command line send names and paths, but the engine looks every
 
 ## Holding
 
-What rebuilds itself is deleted. Everything else is *held*: moved to a private folder on the same disk, which is instant. You can put it back until the time is up (7 days unless you change it). Then it is deleted the next time the app opens. Held files still use space until then, and the app says so. The date is fixed when a file is held, so a shorter setting later never cuts it short.
+What rebuilds itself is deleted. Everything else is *held*: moved to a private folder on the same disk, which is instant. You can put it back until the time is up (7 days unless you change it). Then it is deleted the next time the app opens or does something in the background, such as the regular clean. Held files still use space until then, and the app says so. The date is fixed when a file is held, so a shorter setting later never cuts it short.
 
 Emptying the Trash or Recycle Bin always deletes.
+
+## Moving to another disk
+
+A file is copied under a temporary name, the copy is read back and compared with what was read from the original, and only then does the original go. If the disk fills up, you press Stop, or the file changes meanwhile, the original stays. A file with the same name is never replaced.
+
+## Project folders
+
+A folder such as `node_modules` needs a file beside it that proves a build can make it again. Even then it stays when Git has files in it, or when a Terragrunt cache holds Terraform state, because that may be the only record of what was deployed. Both are checked again just before removal.
 
 ## Worktrees
 
@@ -31,8 +39,9 @@ Git runs read-only for this, with the project's own hooks and file watcher switc
 
 - Files from removed Mac apps are found by the id in their name. An app that lives outside the Applications folders looks removed, so only caches and logs untouched for 90 days are listed, nothing starts ticked, and they are held unless you choose otherwise.
 - **Sizes on a Mac can be too high.** APFS lets files share storage, and there is no cheap way to tell. Time Machine snapshots can also keep deleted files for up to a day.
-- **Hard links are not detected on Windows,** so pnpm folders can look bigger than the space they give back.
+- **On Windows, files that share storage are only recognised in the folders of tools known to do it,** such as `node_modules`, pnpm, uv, Bun and Python environments. Asking about every file would make scans very slow.
 - **An app opened during a cleanup** may notice missing cache files. We check for open apps just before cleaning, not throughout.
+- **A moved file keeps its dates,** and on a Mac its tags and permissions too, unless the other disk cannot store them.
 - **Synced folders** (OneDrive, Dropbox, Google Drive) sync deletions to your other devices. The app warns you when a file you pick is in one.
 - **Some Windows items need administrator rights.** Without them they are skipped and reported.
 - **App Store apps** belong to the system on a Mac, so Finder has to remove them.

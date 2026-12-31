@@ -246,8 +246,30 @@ export function RemoveDialog({ ask, close }: { ask: Ask; close: () => void }) {
   );
 }
 
-export async function undo(id: string): Promise<string> {
-  const r = await call<{ restored: number; problems: string[] }>("restore", { id });
+/** Copies files to another disk, checks each copy, then removes the originals. */
+export function MoveDialog({ paths, bytes, to, close }: { paths: string[]; bytes: number; to: string; close: (moved: boolean) => void }) {
+  const { start } = useShared();
+  const job = useJob<Report>("move_files");
+  const began = useRef(false);
+  useEffect(() => { if (!began.current) { began.current = true; job.run({ paths, to }); } }, []);
+  return (
+    <Dialog title={job.data ? (job.data.files ? `Moved ${count(job.data.files, "file")}` : "Nothing was moved") : `Moving ${count(paths.length, "file")}`} close={() => !job.busy && close(!!job.data?.files)}>
+      <p>To {short(to, start.home)}</p>
+      {job.busy && <>
+        <Bar part={job.progress?.bytes ?? 0} whole={bytes} />
+        <p role="status">{size(job.progress?.bytes ?? 0)} of {size(bytes)} copied. Each original is removed only after its copy has been read back and matches.</p>
+        <div className="acts"><button onClick={job.stop}>Stop</button></div>
+      </>}
+      {job.error && <Problem>{job.error}</Problem>}
+      {job.data && <Outcome report={job.data} />}
+      {!job.busy && <div className="acts"><button className="primary" autoFocus onClick={() => close(!!job.data?.files)}>Close</button></div>}
+    </Dialog>
+  );
+}
+
+/** Puts back a whole cleanup, or only some of its paths. */
+export async function undo(id: string, paths?: string[]): Promise<string> {
+  const r = await call<{ restored: number; problems: string[] }>("restore", { id, paths });
   if (r.problems.length) throw new Error(`Put back ${count(r.restored, "item")}. ${r.problems[0]}`);
   return `Put back ${count(r.restored, "item")}`;
 }
@@ -258,6 +280,9 @@ export function Outcome({ report }: { report: Report }) {
     <div className="outcome">
       {report.freed > 0 && <p><b>{size(report.freed)}</b> is free again.</p>}
       {report.held > 0 && <p><b>{size(report.held)}</b> is held for {start.settings.hold_days} days in case you want it back.</p>}
+      {start.os === "mac" && report.freed > 1e9 && report.free_after - report.free_before < report.freed / 2 && (
+        <p className="dim">Finder may not show all of it yet. Time Machine can hold on to deleted files for about a day, then your Mac lets them go by itself.</p>
+      )}
       {report.problem_count > 0 && (
         <details>
           <summary>{count(report.problem_count, "item")} left alone</summary>

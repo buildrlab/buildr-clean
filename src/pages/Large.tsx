@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { call, type FileRow, type Report } from "../api";
+import { call, pickFolder, type FileRow, type Report } from "../api";
 import { ago, count, size, sum } from "../format";
-import { Empty, FileCell, Finder, Footer, Head, Picker, Problem, Tick, useJob, useMore, useShared, Working } from "../ui";
+import { Empty, FileCell, Finder, Footer, Head, MoveDialog, Picker, Problem, Tick, useJob, useMore, useShared, Working } from "../ui";
 import { useFolder } from "./Files";
 
 export function LargePage() {
@@ -13,6 +13,7 @@ export function LargePage() {
   const [kind, setKind] = useState("all");
   const [words, setWords] = useState("");
   const [ticks, setTicks] = useState<Set<string>>(new Set());
+  const [moving, setMoving] = useState<{ paths: string[]; bytes: number; to: string } | null>(null);
   const run = () => { setTicks(new Set()); job.run({ root, at_least: min * 1_000_000 }); };
   useEffect(() => { run(); }, [root, min]);
 
@@ -50,14 +51,16 @@ export function LargePage() {
           </table></div>
           {more}
           <Footer text={picked.length ? <><b>{size(bytes)}</b> in {count(picked.length, "file")}</> : `${count(rows.length, "file")}, ${size(sum(rows, (r) => r.bytes))}`}>
+            <span className="acts"><button disabled={!picked.length} onClick={() => pickFolder("Choose a folder on another disk").then((to) => to && setMoving({ paths: picked.map((r) => r.path), bytes, to }))}>Move to another disk</button>
             <button className="primary" disabled={!picked.length} onClick={() => remove({
               what: count(picked.length, "file"), bytes,
               warn: picked.some((r) => r.synced) ? ["Some of these are in a synced folder, so they disappear from your other devices too."] : [],
               run: (how) => call<Report>("clean_files", { paths: picked.map((r) => r.path), how }), done: run,
-            })}>Remove</button>
+            })}>Remove</button></span>
           </Footer>
         </>
       ) : <Empty title="No files match"><p>Try a smaller size or another folder.</p></Empty>)}
+      {moving && <MoveDialog {...moving} close={(moved) => { setMoving(null); if (moved) run(); }} />}
     </>
   );
 }

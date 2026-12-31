@@ -71,16 +71,16 @@ fn open_place(place: &str) -> Result<(), String> {
 fn main() {
     // The system's scheduler starts the app in these two ways. Neither opens a window.
     let asked = |job: schedule::Job| std::env::args().any(|a| a == job.flag);
-    if asked(schedule::CLEAN) {
-        api::easy_clean(&Env::real(), false, "Regular clean");
+    let quiet = asked(schedule::CLEAN) || asked(schedule::WATCH);
+    let message = if asked(schedule::CLEAN) {
+        api::scheduled_clean(&Env::real())
+    } else if asked(schedule::WATCH) {
+        space::check(&Env::real())
+    } else {
+        None
+    };
+    if quiet && message.is_none() {
         return;
-    }
-    let mut message = None;
-    if asked(schedule::WATCH) {
-        message = space::check(&Env::real());
-        if message.is_none() {
-            return;
-        }
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
