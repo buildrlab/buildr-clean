@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { seed } from "./seed.mjs";
@@ -52,7 +52,7 @@ test("advanced clean holds sessions, and undo brings them back", async ({ page }
   expect(has(".claude/projects/-code-shop/memory/MEMORY.md")).toBe(true);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
   await page.getByRole("button", { name: /History and undo/ }).click();
-  await page.getByRole("button", { name: "Put back" }).click();
+  await page.getByRole("button", { name: /^Put (all )?back$/ }).click();
   await expect(page.getByRole("status")).toContainText("Put back");
   expect(has(".claude/projects/-code-shop/3f0c.jsonl")).toBe(true);
 });
@@ -102,6 +102,32 @@ test("a loose Git history comes with the command that tidies it", async ({ page 
   await advanced(page, "Code and packages");
   await expect(page.getByRole("heading", { name: /^Git histories to tidy/ })).toBeVisible();
   await expect(page.getByText(/^git -C ".*website" gc$/)).toBeVisible();
+});
+
+test("large files move to another disk", async ({ page }) => {
+  const disk = mkdtempSync("/dev/shm/buildr-clean-");
+  page.on("dialog", (d) => d.accept(disk)); // stands in for the folder picker
+  await advanced(page, "Large files");
+  await page.getByRole("combobox", { name: "At least" }).selectOption("50");
+  const film = page.getByRole("checkbox", { name: /wedding-final\.mov$/ }).first();
+  const path = (await film.getAttribute("aria-label"))!;
+  await film.check();
+  await page.getByRole("button", { name: "Move to another disk" }).click();
+  await expect(page.getByRole("heading", { name: "Moved 1 file" })).toBeVisible();
+  expect(existsSync(path)).toBe(false);
+  expect(readdirSync(disk)).toEqual(["wedding-final.mov"]);
+  copyFileSync(join(disk, "wedding-final.mov"), path); // the next tests use it
+  rmSync(disk, { recursive: true });
+});
+
+test("a report is saved in Downloads", async ({ page }) => {
+  await advanced(page, "Overview");
+  await page.getByRole("button", { name: "Save a report" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved in your Downloads folder" })).toBeVisible();
+  const name = readdirSync(join(home, "Downloads")).find((f) => f.startsWith("Disk report"))!;
+  await page.goto("about:blank");
+  await page.setContent(readFileSync(join(home, "Downloads", name), "utf8"));
+  await expect(page.getByRole("heading", { name: "What could be cleared" })).toBeVisible();
 });
 
 test("AI storage lists models, spots a copy and removes one", async ({ page }) => {

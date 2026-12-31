@@ -1,7 +1,7 @@
 import { Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { call, type HeldRun, type History } from "../api";
-import { count, size, sum, when } from "../format";
+import { count, fileName, size, sum, when } from "../format";
 import { Dialog, Empty, Head, Problem, undo, useShared, Where } from "../ui";
 
 export function HistoryPage() {
@@ -29,8 +29,8 @@ export function HistoryPage() {
           {history.held.map((h) => (
             <div key={h.id} className="panel held">
               <div><h3>{title(h.id)}</h3><p>{size(h.bytes)} in {count(h.items.length, "item")}. Deleted for good after {when(h.until)}.</p>
-                <details><summary>Show what is held</summary><ul className="paths">{h.items.slice(0, 200).map((i) => <li key={i.path}><Where path={i.path} /><span>{size(i.bytes)}</span></li>)}</ul></details></div>
-              <div className="acts"><button onClick={() => setPurging(h)}>Delete now</button><button className="primary" onClick={() => act(() => undo(h.id))}><Undo2 />Put back</button></div>
+                <details><summary>Show what is held</summary><ul className="paths">{h.items.slice(0, 200).map((i) => <li key={i.path}><Where path={i.path} /><span>{size(i.bytes)}</span><button className="quiet" aria-label={`Put back ${fileName(i.path)}`} onClick={() => act(() => undo(h.id, [i.path]))}>Put back</button></li>)}</ul></details></div>
+              <div className="acts"><button onClick={() => setPurging(h)}>Delete now</button><button className="primary" onClick={() => act(() => undo(h.id))}><Undo2 />{h.items.length > 1 ? "Put all back" : "Put back"}</button></div>
             </div>
           ))}
         </section>

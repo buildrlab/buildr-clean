@@ -24,11 +24,25 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets -- -D warnings
+      - name: Find a second disk, to test moving files between disks
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            hdiutil create -quiet -size 200m -fs APFS -volname second "$RUNNER_TEMP/second.dmg"
+            hdiutil attach -quiet -nobrowse "$RUNNER_TEMP/second.dmg"
+            echo BUILDR_CLEAN_OTHER_DISK=/Volumes/second >> "$GITHUB_ENV"
+          else
+            # Test homes are in TEMP on one drive, and the checkout is usually on another.
+            echo "TEMP is $TEMP, RUNNER_TEMP is $RUNNER_TEMP"
+            echo "BUILDR_CLEAN_OTHER_DISK=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          fi
       - run: cargo test
       # A preview on a real computer, to prove the scanner works outside a test folder.
       - run: cargo run -q -p buildr-clean-cli -- scan
       - run: cargo run -q -p buildr-clean-cli -- clean
       - run: cargo run -q -p buildr-clean-cli -- updates
+      - run: cargo run -q -p buildr-clean-cli -- report ${{ runner.temp }}
       - name: The system accepts the daily look at free space
         if: runner.os != 'Linux'
         shell: bash

@@ -5,7 +5,7 @@
 
 use crate::env::{now, read_json};
 use crate::guard::{self, plain};
-use crate::measure::{disk_bytes, link_info, size, Progress};
+use crate::measure::{disk_bytes, shared_info, size, Progress};
 use crate::settings::{write, Settings};
 use crate::{Env, Result};
 use serde::{Deserialize, Serialize};
@@ -207,8 +207,9 @@ fn delete(path: &Path, done: &mut Deleted) {
             // Something inside could not be removed, and that has been reported already.
             return if done.failed > before { Ok(()) } else { std::fs::remove_dir(path) };
         }
+        let shared = shared_info(path, &m); // asked while the file is still there
         unlink(path)?;
-        let bytes = if link_info(&m).is_none_or(|(_, names)| names <= 1) { disk_bytes(&m) } else { 0 };
+        let bytes = if shared.is_none_or(|(_, names)| names <= 1) { disk_bytes(&m) } else { 0 };
         done.files += 1;
         done.bytes += bytes;
         CLEANING.add(1, bytes);
@@ -306,6 +307,20 @@ fn disk_root(path: &Path) -> PathBuf {
     }
 }
 
+/// Whether two places share a disk. On a Mac one disk shows up under several top folders.
+pub(crate) fn on_same_disk(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let dev = |p: &Path| p.metadata().map(|m| m.dev()).ok();
+        dev(a) == dev(b)
+    }
+    #[cfg(windows)]
+    {
+        disk_root(a).to_string_lossy().eq_ignore_ascii_case(&disk_root(b).to_string_lossy())
+    }
+}
+
 fn load_held(env: &Env, run: &str) -> Result<Vec<Held>> {
     // The id becomes a file name, so it may only look like one we made.
     if run.is_empty() || !run.chars().all(|c| c.is_ascii_digit() || c == '-') {
@@ -326,10 +341,10 @@ pub struct Restored {
     pub problems: Vec<String>,
 }
 
-/// Puts everything from one cleanup back where it was.
-pub fn restore(env: &Env, run: &str) -> Result<Restored> {
+/// Puts everything from one cleanup back where it was, or with `only` just those paths.
+pub fn restore(env: &Env, run: &str, only: Option<&[PathBuf]>) -> Result<Restored> {
     let mut out = Restored { restored: 0, problems: vec![] };
-    for h in load_held(env, run)? {
+    for h in load_held(env, run)?.into_iter().filter(|h| only.is_none_or(|o| o.contains(&h.from))) {
         if h.from.symlink_metadata().is_ok() {
             out.problems.push(format!("{} was made again since, so the old one is still held", h.from.display()));
             continue;
@@ -340,7 +355,7 @@ pub fn restore(env: &Env, run: &str) -> Result<Restored> {
             Err(e) => out.problems.push(format!("{}: {}", h.from.display(), plain(&e))),
         }
     }
-    if out.problems.is_empty() {
+    if load_held(env, run)?.is_empty() {
         forget(env, run);
     }
     Ok(out)
@@ -408,7 +423,7 @@ pub fn held(env: &Env) -> Vec<HeldRun> {
     runs
 }
 
-/// Runs when the app opens: deletes held files whose time is up.
+/// Runs when the app opens, and with everything it does in the background: deletes held files whose time is up.
 pub fn purge_expired(env: &Env) -> u64 {
     held(env).iter().filter(|r| r.until <= now()).filter_map(|r| purge(env, &r.id).ok()).sum()
 }

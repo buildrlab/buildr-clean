@@ -42,7 +42,7 @@ export function ProjectsPage() {
       <div className="filters">
         {control}
         <Picker label="Project untouched for" value={age} set={setAge} options={[[0, "Any time"], [30, "1 month"], [90, "3 months"], [365, "1 year"]]} />
-        {rows.length > 0 && !job.busy && <button onClick={() => setTicks(picked.length ? new Set() : new Set(rows.map((r) => r.path)))}>{picked.length ? "Untick all" : "Tick all"}</button>}
+        {rows.length > 0 && !job.busy && <button onClick={() => setTicks(picked.length ? new Set() : new Set(rows.filter((r) => !r.keep && !r.caution).map((r) => r.path)))}>{picked.length ? "Untick all" : "Tick all"}</button>}
       </div>
       {job.error && <Problem>{job.error}</Problem>}
       {job.busy ? <Working label="Looking through your projects" progress={job.progress} stop={job.stop} /> : job.data && (rows.length ? (
@@ -52,8 +52,8 @@ export function ProjectsPage() {
             <tbody>
               {rows.slice(0, n).map((r) => (
                 <tr key={r.path}>
-                  <td><Tick label={r.path} on={ticks.has(r.path)} set={(on) => { const t = new Set(ticks); on ? t.add(r.path) : t.delete(r.path); setTicks(t); }} /></td>
-                  <td><FileCell path={r.path} /></td><td>{r.kind}<small><code>{r.rebuild}</code></small></td><td>{ago(r.touched)}</td><td className="num"><b>{size(r.bytes)}</b></td>
+                  <td><Tick label={r.path} disabled={!!r.keep} on={ticks.has(r.path)} set={(on) => { const t = new Set(ticks); on ? t.add(r.path) : t.delete(r.path); setTicks(t); }} /></td>
+                  <td><FileCell path={r.path} />{(r.keep || r.caution) && <small className="flag">{r.keep ?? r.caution}</small>}</td><td>{r.kind}<small><code>{r.rebuild}</code></small></td><td>{ago(r.touched)}</td><td className="num"><b>{size(r.bytes)}</b></td>
                 </tr>
               ))}
             </tbody>

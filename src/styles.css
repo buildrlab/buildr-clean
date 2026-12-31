@@ -44,11 +44,11 @@ input[type=search], input[type=number], select { font: inherit; color: inherit; 
 .mode { display: flex; padding: 3px; border-radius: 10px; background: var(--track) }
 .mode button { flex: 1; min-height: 30px; border: 0; background: none; border-radius: 7px }
 .mode [aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 3px rgb(8 12 28 / .15) }
-.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100% }
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100% }
 .side { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto }
 .side .brand { padding: 0 8px } .side .mode { margin: 16px 0 12px }
 .side > button { justify-content: flex-start; min-height: 38px; padding: 0 10px; border: 0; background: none }
-.side > button svg { color: var(--dim) } .side > button:hover { background: var(--bg) } .side > button small { margin-left: auto }
+.side > button svg { color: var(--dim) } .side > button:hover { background: var(--bg) } .side > button small { margin-left: auto; white-space: nowrap }
 .side > [aria-current] { background: var(--soft); color: var(--accent) } .side > [aria-current] svg { color: var(--accent) }
 main { overflow-y: auto; padding: 28px 32px 0; display: flex; flex-direction: column; gap: 20px }
 main::after { content: ""; flex: none; height: 12px }
@@ -104,7 +104,7 @@ summary { cursor: pointer }
 .with-icon { display: flex; align-items: center; gap: 10px } .with-icon svg { color: var(--dim) } .under { display: flex; align-items: center; gap: 8px; padding: 0 20px 8px 48px }
 .updates { margin-top: 12px } .updates .command { margin: 0 } .updates li { flex-wrap: wrap } .lines details p { margin-top: 8px }
 .tips { display: grid; gap: 10px } .tips li { display: flex; align-items: center; gap: 20px; padding: 16px 20px } .tips li > div { flex: 1; display: grid; gap: 4px } .tips p { max-width: 75ch; color: var(--dim) }
-.paths { display: grid; gap: 4px; margin-top: 8px; max-height: 260px; overflow: auto; font-size: 14px } .paths li { display: flex; align-items: center; justify-content: space-between; gap: 12px } .paths li > span:last-child:not(.where) { font-variant-numeric: tabular-nums; white-space: nowrap }
+.paths { display: grid; gap: 4px; margin-top: 8px; max-height: 260px; overflow: auto; font-size: 14px } .paths li { display: flex; align-items: center; justify-content: space-between; gap: 12px } .paths li > span:not(.where) { font-variant-numeric: tabular-nums; white-space: nowrap } .paths li > .where { flex: 1; min-width: 0 }
 .scroll { overflow-x: auto } table { width: 100%; border-collapse: collapse } th { font-size: 13px; font-weight: 500; color: var(--dim); text-align: left; white-space: nowrap } th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle } tr:last-child td { border-bottom: 0 } td small { display: block } td:nth-child(2) { max-width: 420px } td b { display: block } td:not(:nth-child(2)) { white-space: nowrap } .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap } th:first-child:has(.sr) { width: 46px; position: relative } .flag { color: var(--warn); font-weight: 500 }
 .disks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px } .disks h2 { font: 500 14px "Inter Variable", system-ui, sans-serif; color: var(--dim); letter-spacing: 0 } .figure { font: 600 34px/1.3 var(--head); margin: 2px 0 10px } .figure small { font: 14px "Inter Variable", system-ui, sans-serif; margin-left: 8px }
 .copies { padding: 14px 20px } .copies h3 { display: flex; justify-content: space-between } .copies li { display: flex; align-items: center; gap: 14px; padding: 8px 0 } .copies li b { display: block } .copies li + li { border-top: 1px solid var(--line) } .copies .tag { min-width: 70px; text-align: center }

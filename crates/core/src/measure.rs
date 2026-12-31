@@ -92,6 +92,34 @@ pub fn link_info(_: &Metadata) -> Option<((u64, u64), u64)> {
     None
 }
 
+/// Like [`link_info`], for a file we have the path of. Windows only answers for an open file, which
+/// is slow, so there it is asked just inside the folders of tools known to share files this way.
+pub fn shared_info(path: &Path, m: &Metadata) -> Option<((u64, u64), u64)> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+        use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT};
+        let shares = |n: &str| ["node_modules", ".pnpm-store", "pnpm", "uv", ".venv", "venv", ".bun", "pkgs", "envs"].iter().any(|s| n.eq_ignore_ascii_case(s));
+        if in_cloud(m) || !path.components().any(|c| shares(&c.as_os_str().to_string_lossy())) {
+            return None;
+        }
+        // No access is asked for, so this works on files that are in use.
+        let file = std::fs::OpenOptions::new().access_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path).ok()?;
+        // SAFETY: the struct is plain numbers, and the handle stays open during the call.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) } == 0 {
+            return None;
+        }
+        let id = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+        return Some(((u64::from(info.dwVolumeSerialNumber), id), u64::from(info.nNumberOfLinks)));
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = path;
+        link_info(m)
+    }
+}
+
 pub fn modified(m: &Metadata) -> u64 {
     m.modified().map(secs).unwrap_or(0)
 }
@@ -148,10 +176,10 @@ fn folder(dir: &Path, dev: u64, progress: &Progress, enter: &(dyn Fn(&Path) -> b
 pub fn size(path: &Path, progress: &Progress) -> Size {
     let (bytes, files, newest) = (AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0));
     let shared: Mutex<HashMap<(u64, u64), u64>> = Mutex::default();
-    walk(path, progress, &|_| true, &|_, m| {
+    walk(path, progress, &|_| true, &|p, m| {
         files.fetch_add(1, Relaxed);
         newest.fetch_max(modified(m), Relaxed);
-        match link_info(m) {
+        match shared_info(p, m) {
             Some((id, names)) if names > 1 => {
                 let mut shared = shared.lock().unwrap();
                 let seen = shared.entry(id).or_default();

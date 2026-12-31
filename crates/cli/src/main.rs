@@ -1,7 +1,9 @@
 //! buildr-clean on the command line. It previews by default: nothing is removed without `--yes`.
 
+use buildr_clean_core::env::now;
 use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{How, Report};
+use buildr_clean_core::report::{save, size};
 use buildr_clean_core::rules::{Pick, Safety};
 use buildr_clean_core::{advice, ai, api, finder, remove, rules, updates, worktrees, Env};
 use clap::{Args, Parser, Subcommand};
@@ -66,8 +68,21 @@ enum Command {
         #[arg(long, default_value_t = 1)]
         min_mb: u64,
     },
-    /// List rebuildable folders in code projects, such as node_modules
-    Projects { folder: Option<PathBuf> },
+    /// List rebuildable folders in code projects, such as node_modules, or remove the old ones
+    Projects {
+        folder: Option<PathBuf>,
+        /// Only projects that have not changed for this many days. Needed with --yes
+        #[arg(long, value_name = "DAYS")]
+        untouched: Option<u64>,
+        #[command(flatten)]
+        remove: Remove,
+    },
+    /// Save a page that says what is using this disk
+    Report {
+        /// Where to put it
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
     /// List git worktrees, such as those left by coding agents, or remove the ones you name
     Worktrees {
         /// Worktrees to remove. One with unsaved work is always refused
@@ -80,20 +95,22 @@ enum Command {
     /// Show past cleanups and what can still be put back
     History,
     /// Put back everything from one cleanup
-    Undo { id: String },
+    Undo {
+        id: String,
+        /// Put back only these
+        paths: Vec<PathBuf>,
+    },
+    /// Delete for good what one cleanup is still holding
+    Purge {
+        id: String,
+        #[arg(long, short)]
+        yes: bool,
+    },
     /// Check a rule file before sharing it
     CheckRules { file: PathBuf },
     /// Run one engine command. Used by the development server
     #[command(hide = true)]
     Rpc { name: String, args: String },
-}
-
-fn size(b: u64) -> String {
-    match b {
-        0..=999_999 => format!("{} KB", b / 1000),
-        1_000_000..=999_999_999 => format!("{:.0} MB", b as f64 / 1e6),
-        _ => format!("{:.1} GB", b as f64 / 1e9),
-    }
 }
 
 fn how(r: &Remove) -> Option<How> {
@@ -215,12 +232,32 @@ fn run(cli: Cli) -> Result<(), String> {
                 g.files.iter().for_each(|f| println!("  {}", f.path.display()));
             }
         }
-        Command::Projects { folder } => {
-            let rows = finder::projects(&env, folder, &progress)?;
+        Command::Projects { folder, untouched, remove } => {
+            if remove.yes && untouched.is_none() {
+                return Err("Say how old a project has to be, such as: buildr-clean projects --untouched 90 --yes".into());
+            }
+            let folder = folder.map(|f| std::path::absolute(f).map_err(|e| e.to_string())).transpose()?;
+            let mut rows = finder::projects(&env, folder, &progress)?;
+            if let Some(days) = untouched {
+                let line = now().saturating_sub(days * 86400);
+                rows.retain(|r| r.touched > 0 && r.touched < line);
+                if remove.yes {
+                    let paths: Vec<PathBuf> = rows.into_iter().filter(|r| r.keep.is_none() && r.caution.is_none()).map(|r| r.path).collect();
+                    return report(finder::clean_projects(&env, &paths, how(&remove), false));
+                }
+            }
             if cli.json {
                 return json(&|| serde_json::to_value(&rows));
             }
-            rows.iter().for_each(|r| println!("{:>9}  {}  ({})", size(r.bytes), r.path.display(), r.rebuild));
+            for r in &rows {
+                println!("{:>9}  {}  ({})", size(r.bytes), r.path.display(), r.rebuild);
+                if let Some(why) = r.keep.as_ref().or(r.caution.as_ref()) {
+                    println!("           left alone: {why}");
+                }
+            }
+            if untouched.is_some() && !rows.is_empty() {
+                println!("\nThis was a preview. Add --yes to do it.");
+            }
         }
         Command::Worktrees { paths, remove } if paths.is_empty() => {
             let _ = remove;
@@ -258,8 +295,22 @@ fn run(cli: Cli) -> Result<(), String> {
                 println!("{}  {:>9}  {}{undo}", r.id, size(r.freed + r.held), r.title);
             }
         }
-        Command::Undo { id } => {
-            let r = remove::restore(&env, &id)?;
+        Command::Report { folder } => {
+            let folder = std::path::absolute(folder).map_err(|e| e.to_string())?;
+            let path = save(&folder, &api::disk_report(&env, &progress)?)?;
+            println!("Saved {}", path.display());
+        }
+        Command::Purge { id, yes } => {
+            let held = remove::held(&env).into_iter().find(|h| h.id == id).ok_or("Nothing from that cleanup is held any more")?;
+            if !yes {
+                println!("This would delete {} for good. Add --yes to do it.", size(held.bytes));
+                return Ok(());
+            }
+            println!("{} is free again.", size(remove::purge(&env, &id)?));
+        }
+        Command::Undo { id, paths } => {
+            let paths: Vec<PathBuf> = paths.iter().map(|p| std::path::absolute(p).map_err(|e| e.to_string())).collect::<Result<_, _>>()?;
+            let r = remove::restore(&env, &id, if paths.is_empty() { None } else { Some(&paths) })?;
             println!("Put back {} items.", r.restored);
             r.problems.iter().for_each(|p| println!("  {p}"));
         }

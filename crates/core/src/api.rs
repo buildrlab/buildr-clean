@@ -5,7 +5,7 @@ use crate::remove::How;
 use crate::rules::Pick;
 use crate::schedule::Every;
 use crate::settings::Settings;
-use crate::{advice, ai, apps, finder, guard, histories, remove, rules, schedule, startup, updates, worktrees, Env, Os, Result};
+use crate::{advice, ai, apps, finder, guard, histories, moves, remove, report, rules, schedule, startup, updates, worktrees, Env, Os, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -40,11 +40,15 @@ fn out(v: impl Serialize) -> Result<Value> {
 pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
     let o: Options = if args.is_null() { Options::default() } else { serde_json::from_value(args.clone()).map_err(|e| e.to_string())? };
     let job = args.get("job").and_then(|j| j.as_str()).unwrap_or(command).to_string();
-    let started = |env: &Env, work: &dyn Fn(&Env, &Progress) -> Result<Value>| {
+    let tracked = |env: &Env, work: &dyn Fn(&Env, &Progress) -> Result<Value>| {
         let progress = Arc::new(Progress::default());
         jobs().lock().unwrap().insert(job.clone(), progress.clone());
         let result = work(env, &progress);
         jobs().lock().unwrap().remove(&job);
+        (result, progress)
+    };
+    let started = |env: &Env, work: &dyn Fn(&Env, &Progress) -> Result<Value>| {
+        let (result, progress) = tracked(env, work);
         if progress.stopped() {
             return Err("Stopped".into());
         }
@@ -106,6 +110,14 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "projects" => started(env, &|env, p| out(finder::projects(env, o.root.clone(), p)?)),
         "map" => started(env, &|env, p| out(finder::map(env, o.root.clone(), p)?)),
         "clean_files" => out(finder::clean_files(env, &read::<Vec<PathBuf>>(&args, "paths")?, o.how, o.dry_run)),
+        // Stopping half way still reports what was moved.
+        "move_files" => tracked(env, &|env, p| out(moves::move_files(env, &read::<Vec<PathBuf>>(&args, "paths")?, &read::<PathBuf>(&args, "to")?, p)?)).0,
+        // The engine picks the place, so the screen cannot make it write over anything.
+        "save_report" => started(env, &|env, p| {
+            let html = disk_report(env, p)?;
+            let downloads = env.home.join("Downloads");
+            out(report::save(if downloads.is_dir() { &downloads } else { &env.home }, &html)?)
+        }),
         "clean_duplicates" => out(finder::clean_duplicates(env, &read::<Vec<finder::KeepOne>>(&args, "groups")?, o.how, o.dry_run)),
         "clean_projects" => out(finder::clean_projects(env, &read::<Vec<PathBuf>>(&args, "paths")?, o.how, o.dry_run)),
         "apps" => started(env, &|env, p| out(apps::list(env, p))),
@@ -120,7 +132,7 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
         "startup" => out(startup::list(env)),
         "set_startup" => out(startup::set(env, &read::<String>(&args, "id")?, read(&args, "enabled")?)?),
         "history" => out(json!({ "runs": remove::history(env), "held": remove::held(env) })),
-        "restore" => out(remove::restore(env, &read::<String>(&args, "id")?)?),
+        "restore" => out(remove::restore(env, &read::<String>(&args, "id")?, read::<Option<Vec<PathBuf>>>(&args, "paths")?.as_deref())?),
         "purge" => out(remove::purge(env, &read::<String>(&args, "id")?)?),
         "save_settings" => out(read::<Settings>(&args, "settings")?.save(env)?),
         "schedule" => {
@@ -142,6 +154,25 @@ pub fn call(env: &Env, command: &str, args: Value) -> Result<Value> {
 pub fn easy_clean(env: &Env, dry_run: bool, title: &str) -> remove::Report {
     let picks: Vec<Pick> = rules::load(env).0.into_iter().filter(|r| r.easy).map(|r| Pick { id: r.id, paths: None }).collect();
     rules::clean(env, &picks, None, dry_run, title)
+}
+
+/// The regular clean, run by the system's scheduler. Says so when it cleared something worth knowing.
+pub fn scheduled_clean(env: &Env) -> Option<(String, String)> {
+    let old = remove::purge_expired(env);
+    let r = easy_clean(env, false, "Regular clean");
+    let freed = r.freed + old;
+    (freed >= 1_000_000_000).then(|| (format!("{} is free again", report::size(freed)), "buildr-clean cleared things your computer makes again by itself.".into()))
+}
+
+/// Looks at everything and puts it on one page.
+pub fn disk_report(env: &Env, progress: &Progress) -> Result<String> {
+    let (found, ai, disks) = (rules::scan(env, progress, None), ai::overview(env, progress), remove::disks(&env.home));
+    let large = finder::large(env, None, 100_000_000, progress)?;
+    let advice = advice::advise(env, &found, &ai, &disks, progress);
+    if progress.stopped() {
+        return Err("Stopped".into());
+    }
+    Ok(report::html(env, &report::Parts { disks: &disks, found: &found, ai: &ai, advice: &advice, large: &large }))
 }
 
 /// macOS hides some folders until the person allows Full Disk Access. None on other systems.

@@ -4,12 +4,13 @@ use crate::guard;
 use crate::measure::{disk_bytes, in_cloud, link_info, modified, size, walk, Progress};
 use crate::remove::{self, How, Report, Target};
 use crate::settings::Settings;
-use crate::{Env, Os, Result};
+use crate::{programs, Env, Os, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Mutex;
 
 #[derive(Clone, Debug, Serialize)]
@@ -154,7 +155,7 @@ fn in_downloads(p: &Path) -> bool {
 }
 
 /// Hashes a file: all of it, or with `sample` three pieces of 1 MB.
-fn digest(path: &Path, sample: bool, progress: &Progress) -> Option<blake3::Hash> {
+pub(crate) fn digest(path: &Path, sample: bool, progress: &Progress) -> Option<blake3::Hash> {
     let mut file = std::fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
     let mut hasher = blake3::Hasher::new();
@@ -228,6 +229,10 @@ pub struct Artifact {
     pub files: u64,
     /// When the project's own files last changed.
     pub touched: u64,
+    /// Why it must stay, when a build could not make all of it again.
+    pub keep: Option<String>,
+    /// Something to know first. Never ticked together with the rest.
+    pub caution: Option<String>,
 }
 
 /// Says what kind of rebuildable folder this is. A name alone is never enough: there has to be a
@@ -296,6 +301,7 @@ pub fn artifact_kind(path: &Path) -> Option<(&'static str, &'static str)> {
         "Intermediate" | "DerivedDataCache" if beside_ext(&["uproject"]) => ("Unreal build", "open the project in Unreal"),
         // Cloud and blockchain
         ".terraform" if beside_ext(&["tf"]) => ("Terraform providers", "terraform init"),
+        ".terragrunt-cache" if beside(&["terragrunt.hcl", "terragrunt.hcl.json", "terragrunt.stack.hcl", "root.hcl"]) => ("Terragrunt downloads", "terragrunt init"),
         ".aws-sam" if beside(&["template.yaml", "template.yml"]) => ("AWS SAM build", "sam build"),
         "cdk.out" if beside(&["cdk.json"]) => ("AWS CDK output", "cdk synth"),
         ".serverless" if beside(&["serverless.yml", "serverless.ts", "serverless.json"]) => ("Serverless package", "serverless package"),
@@ -303,6 +309,37 @@ pub fn artifact_kind(path: &Path) -> Option<(&'static str, &'static str)> {
         "out" | "cache" if beside(&["foundry.toml"]) => ("Foundry build", "forge build"),
         _ => return None,
     })
+}
+
+/// Why a build could not make this folder again, whatever its name says.
+fn reason_to_keep(path: &Path, git: Option<&Path>, progress: &Progress) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    // Without a remote backend, Terragrunt's working copies hold the only record of what was deployed.
+    if name == ".terragrunt-cache" {
+        let state = AtomicBool::new(false);
+        // The one inside .terraform only says where the real state is.
+        walk(path, progress, &|d| !d.ends_with(".terraform"), &|p, _| {
+            let n = p.file_name().unwrap_or_default().to_string_lossy();
+            if n.ends_with(".tfstate") || n.ends_with(".tfstate.backup") {
+                state.store(true, Relaxed);
+            }
+        });
+        if state.into_inner() || progress.stopped() {
+            return Some("It holds Terraform state, which may be the only record of what you deployed".into());
+        }
+    }
+    let tracked = programs::ask_git(git?, path.parent()?, &["--literal-pathspecs", "ls-files", "--", name], progress).ok()?;
+    (!tracked.trim().is_empty()).then(|| "Files in it are saved in Git as part of the project".into())
+}
+
+fn caution(path: &Path) -> Option<String> {
+    let lists = ["pyproject.toml", "setup.py", "setup.cfg", "Pipfile", "environment.yml", "environment.yaml", "uv.lock", "poetry.lock"];
+    let listed = || {
+        let names = |dir: &Path| std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect::<Vec<_>>();
+        let project = path.parent().unwrap_or(path);
+        names(project).iter().any(|n| lists.contains(&n.as_str()) || (n.contains("requirements") && (n.ends_with(".txt") || project.join(n).is_dir())))
+    };
+    (path.join("pyvenv.cfg").exists() && !listed()).then(|| "There is no list of its packages beside it, so you would have to remember them".into())
 }
 
 pub fn projects(env: &Env, root: Option<PathBuf>, progress: &Progress) -> Result<Vec<Artifact>> {
@@ -324,6 +361,7 @@ pub fn projects(env: &Env, root: Option<PathBuf>, progress: &Progress) -> Result
         },
         &|_, _| {},
     );
+    let git = programs::git(env);
     let mut out: Vec<Artifact> = found
         .into_inner()
         .unwrap()
@@ -332,7 +370,8 @@ pub fn projects(env: &Env, root: Option<PathBuf>, progress: &Progress) -> Result
             let project = path.parent().unwrap_or(&path).to_path_buf();
             let touched = std::fs::read_dir(&project).into_iter().flatten().flatten().filter(|e| e.path() != path).filter_map(|e| e.metadata().ok()).map(|m| modified(&m)).max().unwrap_or(0);
             let s = size(&path, progress);
-            Artifact { path, project, kind, rebuild, bytes: s.bytes, files: s.files, touched }
+            let (keep, caution) = (reason_to_keep(&path, git.as_deref(), progress), caution(&path));
+            Artifact { path, project, kind, rebuild, bytes: s.bytes, files: s.files, touched, keep, caution }
         })
         .filter(|a| a.files > 0)
         .collect();
@@ -343,14 +382,18 @@ pub fn projects(env: &Env, root: Option<PathBuf>, progress: &Progress) -> Result
 pub fn clean_projects(env: &Env, paths: &[PathBuf], how: Option<How>, dry_run: bool) -> Report {
     let how = How::choose(&Settings::load(env), how, false);
     let (good, bad): (Vec<_>, Vec<_>) = paths.iter().partition(|p| p.is_dir() && artifact_kind(p).is_some());
+    let git = programs::git(env);
+    let checked: Vec<_> = good.into_par_iter().map(|p| (p, reason_to_keep(p, git.as_deref(), &Progress::default()))).collect();
+    let (kept, good): (Vec<_>, Vec<_>) = checked.into_iter().partition(|(_, why)| why.is_some());
     let targets = good
         .into_iter()
-        .map(|p| {
+        .map(|(p, _)| {
             let project = p.parent().and_then(|p| p.file_name()).unwrap_or_default().to_string_lossy();
             Target { path: p.clone(), label: format!("{} in {project}", p.file_name().unwrap_or_default().to_string_lossy()), how, keep_dir: false }
         })
         .collect();
     let mut report = remove::run(env, "Project folders", targets, dry_run);
+    kept.iter().for_each(|(p, why)| report.problem(format!("{} was left alone. {}", p.display(), why.as_deref().unwrap_or_default())));
     bad.iter().for_each(|p| report.problem(format!("{} is not a folder a build can make again", p.display())));
     report
 }

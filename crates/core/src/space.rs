@@ -1,7 +1,7 @@
 //! How much room is left, how fast it is going, and when to say something about it.
 
 use crate::env::{now, read_json};
-use crate::remove::disks;
+use crate::remove::{disks, purge_expired};
 use crate::settings::{write, Settings};
 use crate::Env;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,7 @@ pub fn days_left(points: &[Point]) -> Option<u64> {
 
 /// What to tell the person, if anything. Called once a day by the system's scheduler.
 pub fn check(env: &Env) -> Option<(String, String)> {
+    purge_expired(env);
     let free = disks(&env.home).into_iter().find(|d| d.main)?.free;
     let days = days_left(&record(env, free));
     warning(env, free, days)

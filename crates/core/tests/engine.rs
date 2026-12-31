@@ -4,7 +4,7 @@ use buildr_clean_core::measure::Progress;
 use buildr_clean_core::remove::{self, How, Target};
 use buildr_clean_core::rules::{self, Pick, Safety};
 use buildr_clean_core::settings::Settings;
-use buildr_clean_core::{advice, ai, api, apps, finder, guard, histories, space, updates, worktrees, Env, Os};
+use buildr_clean_core::{advice, ai, api, apps, docker, finder, guard, histories, moves, report, space, updates, worktrees, Env, Os};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,9 @@ fn home_for(os: Os) -> Home {
     // The real path, because /var is a link on macOS and Windows may hand out short names.
     let home = guard::tidy(dir.path().canonicalize().unwrap()).join("sam");
     fs::create_dir_all(&home).unwrap();
-    Home { env: Env::new(os, home, HashMap::new()), _dir: dir }
+    // Its own temporary folder too. Without this, a cleaning test on Linux would clear the real /tmp.
+    let vars = HashMap::from([("TMPDIR".into(), home.join("tmp").to_string_lossy().to_string())]);
+    Home { env: Env::new(os, home, vars), _dir: dir }
 }
 
 fn home() -> Home {
@@ -221,7 +223,6 @@ fn links_are_never_followed() {
     assert!(guard::check(&h.env, &h.path("innocent/id_rsa")).is_err() && key.exists());
 }
 
-#[cfg(unix)]
 #[test]
 fn shared_files_are_not_counted_as_space() {
     let h = home();
@@ -295,7 +296,7 @@ fn held_files_can_be_put_back() {
     let r = remove::run(&h.env, "Test", vec![target(f.clone(), How::Hold), target(h.path("Documents/old"), How::Hold)], false);
     assert!(!f.exists() && !dir.exists() && r.freed == 0 && r.held >= 9000, "{:?}", r.problems);
     assert_eq!(remove::held(&h.env)[0].items.len(), 2);
-    let back = remove::restore(&h.env, &r.id).unwrap();
+    let back = remove::restore(&h.env, &r.id, None).unwrap();
     assert_eq!((back.restored, back.problems.len()), (2, 0));
     assert_eq!(fs::read(&f).unwrap(), b"plan");
     assert!(dir.exists() && remove::held(&h.env).is_empty());
@@ -307,7 +308,7 @@ fn undo_never_overwrites_a_newer_file() {
     let f = h.write("Documents/plan.txt", b"old");
     let r = remove::run(&h.env, "Test", vec![target(f.clone(), How::Hold)], false);
     fs::write(&f, b"new").unwrap();
-    let back = remove::restore(&h.env, &r.id).unwrap();
+    let back = remove::restore(&h.env, &r.id, None).unwrap();
     assert_eq!((back.restored, back.problems.len()), (0, 1));
     assert_eq!(fs::read(&f).unwrap(), b"new");
     assert_eq!(remove::held(&h.env).len(), 1, "the old one is still held");
@@ -374,7 +375,7 @@ fn ollama_models_that_share_files_stay_whole() {
     assert!(!blob("b").exists() && !blob("c").exists() && models(&h).is_empty());
     // And undo brings the whole model back.
     let run = remove::held(&h.env)[0].id.clone();
-    remove::restore(&h.env, &run).unwrap();
+    remove::restore(&h.env, &run, None).unwrap();
     assert_eq!(models(&h).len(), 1);
 }
 
@@ -758,7 +759,7 @@ fn only_worktrees_with_nothing_to_lose_can_go() {
     let r = worktrees::clean(&h.env, &all, Some(How::Hold), false);
     assert_eq!((r.items.len(), r.problem_count), (1, 7), "{:?}", r.problems);
     assert!(!tree("clean").exists() && tree("changed").join("a.txt").exists() && app.join(".git").exists());
-    assert_eq!(remove::restore(&h.env, &r.id).unwrap().restored, 1);
+    assert_eq!(remove::restore(&h.env, &r.id, None).unwrap().restored, 1);
     git(&tree("clean"), &["status"]);
 
     // Without the project there is nobody to ask, so it stays.
@@ -820,4 +821,134 @@ fn loose_git_history_is_found_and_left_alone() {
     assert_eq!(found.len(), 1);
     assert!(found[0].loose > 1000 && found[0].command.as_deref().unwrap().ends_with("my app\" gc"));
     assert!(histories::list(&h.env, None, 1 << 30, &Progress::default()).unwrap().is_empty());
+}
+
+/// A folder on another disk: the one CI names, or shared memory on Linux.
+fn other_disk() -> Option<tempfile::TempDir> {
+    let place = std::env::var("BUILDR_CLEAN_OTHER_DISK").ok().or_else(|| cfg!(target_os = "linux").then(|| "/dev/shm".into()))?;
+    tempfile::tempdir_in(place).ok()
+}
+
+#[test]
+fn moving_to_another_disk_keeps_the_file_whole() {
+    let Some(disk) = other_disk() else { return };
+    let h = home();
+    let content: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+    let film = h.write("Movies/film.mov", &content);
+    h.age(&film, 400);
+    let when = film.metadata().unwrap().modified().unwrap();
+    fs::write(disk.path().join("film.mov"), "another film").unwrap();
+    let kept = h.file("Movies/kept.mov", 1000);
+    Settings { exclusions: vec![kept.clone()], ..Default::default() }.save(&h.env).unwrap();
+    let app = h.file("Movies/Thing.app/data", 1000);
+
+    let r = moves::move_files(&h.env, &[film.clone(), kept.clone(), app.clone()], disk.path(), &Progress::default()).unwrap();
+    assert_eq!((r.files, r.problem_count), (1, 2), "{:?}", r.problems);
+    assert!(!film.exists() && kept.exists() && app.exists());
+    let moved = disk.path().join("film (2).mov");
+    assert_eq!(fs::read(&moved).unwrap(), content);
+    let gap = moved.metadata().unwrap().modified().unwrap().duration_since(when).unwrap_or_else(|e| e.duration());
+    assert!(gap < Duration::from_secs(3), "the date is kept");
+    assert_eq!(fs::read(disk.path().join("film.mov")).unwrap(), b"another film");
+    assert_eq!(fs::read_dir(disk.path()).unwrap().count(), 2, "nothing half finished is left");
+}
+
+#[test]
+fn moving_leaves_the_original_when_it_cannot_finish() {
+    let h = home();
+    let film = h.file("Movies/film.mov", 2_000_000);
+    fs::create_dir_all(h.path("Elsewhere")).unwrap();
+    let r = moves::move_files(&h.env, std::slice::from_ref(&film), &h.path("Elsewhere"), &Progress::default()).unwrap();
+    assert!(film.exists() && r.freed == 0 && r.problems[0].contains("already on that disk"));
+    assert!(moves::move_files(&h.env, std::slice::from_ref(&film), &h.path("Missing"), &Progress::default()).is_err());
+    let Some(disk) = other_disk() else { return };
+    let stopped = Progress::default();
+    stopped.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    moves::move_files(&h.env, std::slice::from_ref(&film), disk.path(), &stopped).unwrap();
+    assert!(film.exists() && fs::read_dir(disk.path()).unwrap().count() == 0);
+}
+
+#[test]
+fn one_thing_can_be_put_back_by_itself() {
+    let h = home();
+    let (a, b) = (h.file("Documents/a.txt", 5000), h.file("Documents/b.txt", 5000));
+    let r = remove::run(&h.env, "Test", vec![target(a.clone(), How::Hold), target(b.clone(), How::Hold)], false);
+    assert_eq!(remove::restore(&h.env, &r.id, Some(std::slice::from_ref(&a))).unwrap().restored, 1);
+    assert!(a.exists() && !b.exists());
+    assert_eq!(remove::held(&h.env)[0].items.len(), 1);
+    assert_eq!(remove::restore(&h.env, &r.id, Some(std::slice::from_ref(&b))).unwrap().restored, 1);
+    assert!(b.exists() && remove::held(&h.env).is_empty());
+}
+
+#[test]
+fn project_folders_that_hold_the_only_copy_stay() {
+    let mut h = home();
+    h.env.vars.insert("PATH".into(), std::env::var("PATH").unwrap());
+    // Terragrunt: a pointer to a remote backend is fine, real state is not.
+    for unit in ["remote", "local"] {
+        h.write(&format!("infra/{unit}/terragrunt.hcl"), b"");
+        h.write(&format!("infra/{unit}/.terragrunt-cache/a/b/.terraform/terraform.tfstate"), b"{}");
+    }
+    h.write("infra/local/.terragrunt-cache/a/b/terraform.tfstate", b"{}");
+    // PHP packages saved in git
+    h.write("site/composer.json", b"{}");
+    h.write("site/vendor/composer/installed.json", b"{}");
+    git(&h.path("site"), &["init", "-q"]);
+    // Python environments with and without a list of packages
+    for p in ["listed", "bare"] {
+        h.write(&format!("{p}/.venv/pyvenv.cfg"), b"x");
+    }
+    h.write("listed/requirements-dev.txt", b"");
+
+    let look = || finder::projects(&h.env, None, &Progress::default()).unwrap();
+    let find = |p: &str| look().into_iter().find(|a| a.path == h.path(p)).unwrap();
+    assert!(find("infra/remote/.terragrunt-cache").keep.is_none());
+    assert!(find("infra/local/.terragrunt-cache").keep.unwrap().contains("Terraform state"));
+    assert!(find("site/vendor").keep.is_none(), "not added to git yet");
+    git(&h.path("site"), &["add", "."]);
+    assert!(find("site/vendor").keep.unwrap().contains("saved in Git"));
+    assert!(find("listed/.venv").caution.is_none() && find("bare/.venv").caution.is_some());
+
+    let all: Vec<PathBuf> = ["infra/remote/.terragrunt-cache", "infra/local/.terragrunt-cache", "site/vendor"].map(|p| h.path(p)).to_vec();
+    let r = finder::clean_projects(&h.env, &all, Some(How::Delete), false);
+    assert_eq!(r.problem_count, 2, "{:?}", r.problems);
+    assert!(!all[0].exists() && all[1].exists() && all[2].exists());
+}
+
+#[test]
+fn docker_says_what_it_can_give_back() {
+    let text = r#"{"Active":"2","Reclaimable":"11.63GB (70%)","Size":"16.43GB","TotalCount":"5","Type":"Images"}
+{"Active":"1","Reclaimable":"212B (100%)","Size":"212B","TotalCount":"2","Type":"Containers"}
+{"Active":"1","Reclaimable":"36kB (50%)","Size":"72kB","TotalCount":"2","Type":"Local Volumes"}
+{"Active":"0","Reclaimable":"2.5GB","Size":"2.5GB","TotalCount":"9","Type":"Build Cache"}"#;
+    assert_eq!(docker::read(text).unwrap(), docker::Usage { build_cache: 2_500_000_000, unused: 11_630_000_212, volumes: 36_000 });
+    assert!(docker::read("Cannot connect to the Docker daemon").is_none());
+}
+
+#[test]
+fn a_report_is_safe_to_open_and_never_overwrites() {
+    let h = home();
+    // Windows does not allow these characters in names.
+    let name = if cfg!(windows) { "a&b.mov" } else { "<script>a&b.mov" };
+    let f = h.file(&format!("Movies/{name}"), 1000);
+    fs::OpenOptions::new().write(true).open(&f).unwrap().set_len(1000).unwrap();
+    let large = finder::large(&h.env, None, 1, &Progress::default()).unwrap();
+    let ai = ai::Overview { tools: vec![], models: vec![], memory: 0 };
+    let page = report::html(&h.env, &report::Parts { disks: &[], found: &[], ai: &ai, advice: &[], large: &large });
+    assert!(page.contains("a&amp;b.mov") && page.contains("~/Movies") || cfg!(windows));
+    assert!(!page.contains("<script") && !page.contains("http:") && !page.contains("https:"));
+    let first = report::save(&h.env.home, &page).unwrap();
+    let second = report::save(&h.env.home, "again").unwrap();
+    assert!(first != second && fs::read_to_string(first).unwrap() == page);
+}
+
+#[test]
+fn a_regular_clean_also_finishes_old_ones() {
+    let h = home();
+    let f = h.file("Documents/a.txt", 5000);
+    Settings { hold_days: 0, ..Default::default() }.save(&h.env).unwrap();
+    remove::run(&h.env, "Test", vec![target(f, How::Hold)], false);
+    assert_eq!(remove::held(&h.env).len(), 1);
+    api::scheduled_clean(&h.env);
+    assert!(remove::held(&h.env).is_empty());
 }

@@ -41,7 +41,7 @@ export function Easy() {
     return (
       <div className="hero done">
         <span className="badge"><Check /></span>
-        <h1>{undone ? "Everything is back" : report.freed + report.held > 0 ? <>You got back <em>{size(report.freed + report.held)}</em></> : "Nothing needed cleaning"}</h1>
+        <h1>{undone ? "Everything is back" : report.freed > 0 ? <>You got back <em>{size(report.freed)}</em></> : report.held > 0 ? <>Set aside <em>{size(report.held)}</em></> : "Nothing needed cleaning"}</h1>
         {!undone && <Outcome report={report} />}
         <DiskLine />
         {error && <Problem>{error}</Problem>}
